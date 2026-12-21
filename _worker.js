@@ -1,6 +1,6 @@
 // Cloudflare Pages Worker: proxy gacha API with CORS headers
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     // Proxy /api/* to the gacha API
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
@@ -39,7 +39,8 @@ export default {
       });
     }
 
-    // Pass through static assets
-    return fetch(request);
+    // Serve static assets via the Pages ASSETS binding.
+    // Global fetch(request) would re-enter this Worker in a loop (Error 1019).
+    return env.ASSETS.fetch(request);
   },
 };
