@@ -304,13 +304,13 @@ body::before {
         </div>
         <div>
           <div class="input-card__title">导入 HAR 抓包</div>
-          <div class="input-card__desc">自动解析所有卡池的 redirect token 并抓取</div>
+          <div class="input-card__desc">自动提取 token 并在线补全所有分页记录</div>
         </div>
       </div>
       <div class="upload-zone" id="har-zone">
         <div class="zone-icon"><svg width="36" height="36" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="0.8"><path d="M3 5h14v10H3zM3 9h14M7 5v10"/></svg></div>
         <div class="zone-text">拖拽 HAR 文件到此处，或 <strong>点击选择</strong></div>
-        <div class="zone-hint">自动提取所有卡池 token 并抓取记录</div>
+        <div class="zone-hint">token 有效期内在线抓取完整记录；失效时回退 HAR 已抓页</div>
         <input type="file" id="har-input" accept=".har" onchange="handleHarImport(this.files[0])">
       </div>
     </div>
@@ -394,60 +394,92 @@ function dismissToast(el) {
 }
 
 // ===== HAR import =====
+const POOL_IDS_BY_NAME = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001' };
+
+function normalizeRecord(r) {
+  return {
+    pool_type_name: r.pool_type_name || '未知卡池',
+    item_name: r.item_name || '',
+    item_type_name: r.item_type_name || '',
+    date: r.date || '',
+    level: Number(r.level) || 0,
+  };
+}
+
 function handleHarImport(file) {
   if (!file) return;
   showToast('info', '正在解析', file.name);
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = async function(e) {
     try {
       const har = JSON.parse(e.target.result);
       const entries = har.log ? har.log.entries : [];
       // Extract tokens from redirect responses
       const poolTokens = {}; // pool_id -> token
-      // Extract records from get_list response bodies (all pages captured in HAR)
-      const allRecords = [];
       for (const entry of entries) {
         const url = entry.request.url;
         if (url && url.includes('gacha/redirect')) {
           const respText = entry.response.content.text || '';
           const tm = respText.match(/GACHA_ACCESS_TOKEN\s*=\s*"([^"]+)"/);
-          if (tm) {
-            const pm = url.match(/pool_id=(\d+)/);
-            if (pm) poolTokens[pm[1]] = tm[1];
-          }
-        }
-        if (url && url.includes('gacha/get_list')) {
-          const respText = entry.response.content.text || '';
-          try {
-            const data = JSON.parse(respText);
-            const logData = (data.data && data.data.log_data) || [];
-            for (const r of logData) {
-              allRecords.push({
-                pool_type_name: r.pool_type_name || '未知卡池',
-                item_name: r.item_name || '',
-                item_type_name: r.item_type_name || '',
-                date: r.date || '',
-                level: Number(r.level) || 0,
-              });
-            }
-          } catch (parseErr) { /* skip malformed */ }
+          const pm = url.match(/pool_id=(\d+)/);
+          if (tm && pm) poolTokens[pm[1]] = tm[1];
         }
       }
-      // Deduplicate records by (pool_type_name, item_name, date, level)
-      const seen = new Set();
-      const unique = allRecords.filter(r => {
-        const key = r.pool_type_name + '|' + r.item_name + '|' + r.date + '|' + r.level;
-        if (seen.has(key)) return false;
-        seen.add(key); return true;
-      });
-      if (!unique.length) {
-        showToast('error', '未找到记录', 'HAR 中没有 gacha/get_list 响应数据', 5000);
+      // Attribute captured get_list pages to pools via Authorization header (fallback: pool name).
+      // Deduplicate at PAGE level only: record-level dedup would drop legit same-second duplicates.
+      const tokenToPool = {};
+      for (const pid of Object.keys(poolTokens)) tokenToPool[poolTokens[pid]] = pid;
+      const captured = {}; // pool key -> { pages:Set, records:[] }
+      for (const entry of entries) {
+        const url = entry.request.url;
+        if (!url || !url.includes('gacha/get_list')) continue;
+        let data;
+        try { data = JSON.parse(entry.response.content.text || ''); } catch (parseErr) { continue; }
+        const logData = (data.data && data.data.log_data) || [];
+        if (!logData.length) continue;
+        const auth = (entry.request.headers || []).find(h => h.name.toLowerCase() === 'authorization');
+        const bearer = auth ? auth.value.replace(/^Bearer\s+/i, '') : '';
+        const pid = tokenToPool[bearer] || POOL_IDS_BY_NAME[logData[0].pool_type_name] || ('name:' + (logData[0].pool_type_name || '未知卡池'));
+        const cap = captured[pid] || (captured[pid] = { pages: new Set(), records: [] });
+        const pageKey = (data.data.current_page || '') + '|' + (data.data.next_cursor || '');
+        if (cap.pages.has(pageKey)) continue; // same page captured twice
+        cap.pages.add(pageKey);
+        for (const r of logData) cap.records.push(normalizeRecord(r));
+      }
+      const poolIds = Array.from(new Set([...Object.keys(poolTokens), ...Object.keys(captured)]));
+      if (!poolIds.length) {
+        showToast('error', '未找到记录', 'HAR 中没有 gacha/redirect token 或 get_list 响应数据', 5000);
         return;
       }
-      // Show which pools have tokens (for reference)
-      const poolInfo = Object.keys(poolTokens).map(pid => POOL_LABELS[pid] || pid).join(' / ');
-      sessionStorage.setItem('sp_gacha_data', JSON.stringify(unique));
-      showToast('success', '解析成功', '共 ' + unique.length + ' 条记录 · 卡池: ' + poolInfo, 5000);
+      // Live-fetch full pagination with the extracted tokens; HAR pages are only a fallback.
+      showToast('info', '在线补全', '解析到 ' + poolIds.length + ' 个卡池，正在用 token 抓取完整分页…', 4000);
+      const allRecords = [];
+      const fallbackPools = [];
+      for (const pid of poolIds) {
+        const label = POOL_LABELS[pid] || (pid.startsWith('name:') ? pid.slice(5) : pid);
+        const cap = captured[pid];
+        if (poolTokens[pid]) {
+          try {
+            const res = await fetchPoolByToken(poolTokens[pid]);
+            if (res.records.length) {
+              allRecords.push(...res.records);
+              if (!res.complete) fallbackPools.push(label + '(在线分页未走完)');
+              continue;
+            }
+          } catch (err) { /* token expired or API error: fall back to HAR captured pages */ }
+        }
+        if (cap && cap.records.length) {
+          allRecords.push(...cap.records);
+          fallbackPools.push(label + '(仅 HAR 抓包页，不完整)');
+        }
+      }
+      if (!allRecords.length) {
+        showToast('error', '未找到记录', 'HAR 中没有可用的抽卡记录', 5000);
+        return;
+      }
+      sessionStorage.setItem('sp_gacha_data', JSON.stringify(allRecords));
+      if (fallbackPools.length) showToast('warning', '部分卡池不完整', fallbackPools.join('；'), 8000);
+      showToast('success', '解析成功', '共 ' + allRecords.length + ' 条记录 · ' + poolIds.length + ' 个卡池', 5000);
       setTimeout(() => window.location.href = 'analysis.html', 800);
     } catch (err) {
       showToast('error', 'HAR 解析失败', err.message, 5000);
@@ -575,6 +607,25 @@ function resolveToken(input) {
   return Promise.resolve(token);
 }
 
+// Fetch ALL pages for one pool token by following next_cursor until empty.
+// Returns {records, pages, expectedPages, complete}.
+async function fetchPoolByToken(token) {
+  const records = [];
+  let page = 1, cursor = '', fetched = 0, expectedPages = null;
+  while (page <= 200) {
+    const data = await fetchPage(token, page, cursor);
+    const logData = (data.data && data.data.log_data) || [];
+    if (expectedPages === null) expectedPages = Number(data.data && data.data.total_page) || null;
+    for (const r of logData) records.push(normalizeRecord(r));
+    fetched++;
+    const nextCursor = data.data && data.data.next_cursor ? data.data.next_cursor : '';
+    if (!nextCursor) break;
+    cursor = nextCursor; page++;
+  }
+  const complete = expectedPages === null || expectedPages <= 1 || fetched >= expectedPages;
+  return { records, pages: fetched, expectedPages, complete };
+}
+
 async function fetchPoolRecords(row) {
   const input = row.querySelector('input').value.trim();
   const status = row.querySelector('.pool-status');
@@ -584,23 +635,11 @@ async function fetchPoolRecords(row) {
   try { token = await resolveToken(input); }
   catch (e) { status.textContent = '失败'; status.className = 'pool-status error'; showToast('error', 'Token 解析失败', e.message, 5000); return []; }
   status.textContent = '抓取中...'; status.className = 'pool-status loading';
-  const allRecords = []; let page = 1, cursor = '';
   try {
-    let done = false;
-    while (!done) {
-      const data = await fetchPage(token, page, cursor);
-      const logData = (data.data && data.data.log_data) || [];
-      const nextCursor = data.data && data.data.next_cursor ? data.data.next_cursor : '';
-      allRecords.push(...logData.map(r => ({
-        pool_type_name: r.pool_type_name || '未知卡池', item_name: r.item_name || '',
-        item_type_name: r.item_type_name || '', date: r.date || '', level: Number(r.level) || 0,
-      })));
-      if (!nextCursor) { done = true; break; }
-      cursor = nextCursor; page++;
-      if (page > 100) break;
-    }
-    status.textContent = allRecords.length + ' 条'; status.className = 'pool-status done';
-    return allRecords;
+    const res = await fetchPoolByToken(token);
+    status.textContent = res.records.length + ' 条'; status.className = 'pool-status done';
+    if (!res.complete) showToast('warning', '分页未走完', '已抓 ' + res.pages + '/' + res.expectedPages + ' 页，结果可能不完整', 6000);
+    return res.records;
   } catch (e) { status.textContent = '失败'; status.className = 'pool-status error'; showToast('error', '抓取失败', e.message, 5000); return []; }
 }
 
