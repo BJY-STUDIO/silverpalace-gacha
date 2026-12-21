@@ -317,10 +317,13 @@ function analyzePools(records) {
   return pools;
 }
 
-// level → star mapping (verified against real records):
-// 0=3★(motive), 1=4★, 2=3★, 3=5★(standard), 4=5★(limited).
+// level → star mapping (verified against real records + public rarity info):
+// 0=3★(motive), 1=4★, 2=4★, 3=5★(standard), 4=5★(limited).
+// In limited pools level 1 marks pickup 4★ and level 2 off-pickup 4★;
+// standard pools use level 1 for all 4★. Hence the same item (e.g. 法索)
+// can carry level 1 in one pool and level 2 in another with identical rarity.
 // Type comes from item_type_name; limited flag comes from level===4.
-const LEVEL_STAR = { 0: 3, 1: 4, 2: 3, 3: 5, 4: 5 };
+const LEVEL_STAR = { 0: 3, 1: 4, 2: 4, 3: 5, 4: 5 };
 function starOf(lvl) { return LEVEL_STAR[Number(lvl)] || 0; }
 function isLimited(lvl) { return Number(lvl) === 4; }
 
