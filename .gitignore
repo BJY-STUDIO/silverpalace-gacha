@@ -1,0 +1,8 @@
+# 忽略所有文件，仅白名单核心文件
+*
+
+# 白名单：核心代码与本忽略规则
+!.gitignore
+!_worker.js
+!index.html
+!analysis.html

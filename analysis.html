@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>白银之城 · 抽卡分析</title>
+<style>
+/* =============================================
+   Silver Palace Design System — Analysis Page
+   ============================================= */
+:root {
+  --sp-bg-deep: #0a0a12;
+  --sp-bg-card: #14141e;
+  --sp-bg-card-hover: #1a1a28;
+  --sp-bg-input: #0e0e18;
+  --sp-silver: #c0c0d0;
+  --sp-silver-dim: #8a8a9a;
+  --sp-silver-bright: #e0e0ea;
+  --sp-mist: #6a7a8a;
+  --sp-mist-dim: #4a5a6a;
+  --sp-gold: #b8a070;
+  --sp-gold-bright: #d4b888;
+  --sp-gold-dim: #9a8050;
+  --sp-border: rgba(192,192,208,0.12);
+  --sp-border-hover: rgba(192,192,208,0.25);
+  --sp-text: #e8e8f0;
+  --sp-text-dim: #9a9aaa;
+  --sp-text-faint: #6a6a7a;
+  --sp-accent: #a0b0c0;
+  --sp-accent-glow: rgba(160,176,192,0.15);
+  --sp-red: #c07070;
+  --sp-green: #80a878;
+  --sp-serif: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  --sp-sans: "Segoe UI", "Microsoft YaHei", sans-serif;
+  --sp-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --sp-shadow-card: 0 2px 12px rgba(0,0,0,0.3);
+}
+[data-theme="light"] {
+  --sp-bg-deep: #e8e8ec;
+  --sp-bg-card: #f4f4f8;
+  --sp-bg-card-hover: #ececf0;
+  --sp-bg-input: #ffffff;
+  --sp-silver: #4a4a5a;
+  --sp-silver-dim: #6a6a7a;
+  --sp-silver-bright: #2a2a3a;
+  --sp-mist: #8a9aaa;
+  --sp-mist-dim: #a0b0c0;
+  --sp-gold: #8a7050;
+  --sp-gold-bright: #6a5030;
+  --sp-gold-dim: #a08060;
+  --sp-border: rgba(74,74,90,0.15);
+  --sp-border-hover: rgba(74,74,90,0.3);
+  --sp-text: #2a2a3a;
+  --sp-text-dim: #5a5a6a;
+  --sp-text-faint: #8a8a9a;
+  --sp-accent: #4a5a6a;
+  --sp-accent-glow: rgba(74,90,106,0.1);
+  --sp-red: #a04040;
+  --sp-green: #508050;
+  --sp-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  --sp-shadow-card: 0 2px 8px rgba(0,0,0,0.06);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--sp-sans);
+  background: var(--sp-bg-deep);
+  color: var(--sp-text);
+  min-height: 100vh;
+  transition: background 0.4s, color 0.4s;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse at 30% 20%, rgba(160,176,192,0.04) 0%, transparent 60%),
+              radial-gradient(ellipse at 70% 80%, rgba(184,160,112,0.03) 0%, transparent 50%);
+  pointer-events: none;
+}
+a { color: var(--sp-silver); text-decoration: none; }
+.container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+/* Header */
+.header {
+  border-bottom: 1px solid var(--sp-border);
+  padding: 20px 0; position: sticky; top: 0; z-index: 100;
+  background: color-mix(in srgb, var(--sp-bg-deep) 85%, transparent);
+  backdrop-filter: blur(16px);
+}
+.header-inner { display: flex; justify-content: space-between; align-items: center; }
+.header h1 { font-family: var(--sp-serif); font-size: 24px; font-weight: 700; color: var(--sp-silver-bright); letter-spacing: 0.05em; }
+.header .meta { color: var(--sp-text-dim); font-size: 13px; margin-top: 4px; font-family: var(--sp-serif); }
+.header-actions { display: flex; align-items: center; gap: 14px; }
+.btn-back {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px; border-radius: 2px;
+  font-family: var(--sp-serif); font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--sp-silver); border: 1px solid var(--sp-border);
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-back:hover { border-color: var(--sp-silver); background: var(--sp-accent-glow); }
+.theme-toggle {
+  position: relative; width: 44px; height: 22px;
+  background: transparent; border-radius: 11px; cursor: pointer;
+  border: 1px solid var(--sp-silver-dim); transition: all 0.3s; outline: none;
+}
+.theme-toggle::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; background: var(--sp-silver-dim);
+  border-radius: 50%; transition: all 0.3s;
+}
+.theme-toggle.active { background: var(--sp-silver); border-color: var(--sp-silver); }
+.theme-toggle.active::after { left: 24px; background: var(--sp-bg-deep); }
+
+/* Overview cards */
+.overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 20px 0; }
+.stat-card {
+  background: var(--sp-bg-card); border: 1px solid var(--sp-border);
+  border-radius: 2px; padding: 18px; text-align: center;
+  box-shadow: var(--sp-shadow-card); transition: border-color 0.2s;
+}
+.stat-card:hover { border-color: var(--sp-border-hover); }
+.stat-card .label { font-family: var(--sp-serif); font-size: 12px; color: var(--sp-text-dim); margin-bottom: 8px; letter-spacing: 0.05em; }
+.stat-card .value { font-family: var(--sp-serif); font-size: 32px; font-weight: 700; color: var(--sp-silver-bright); }
+.stat-card .sub { font-size: 12px; color: var(--sp-text-faint); margin-top: 4px; }
+.stat-card.gold .value { color: var(--sp-gold-bright); }
+.stat-card.mist .value { color: var(--sp-mist); }
+
+/* Pool Tabs */
+.pool-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--sp-border); overflow-x: auto; }
+.pool-tab {
+  position: relative; padding: 12px 18px; background: transparent; border: none;
+  cursor: pointer; font-family: var(--sp-serif); font-size: 14px; font-weight: 600;
+  color: var(--sp-text-dim); white-space: nowrap; transition: color 0.2s;
+}
+.pool-tab:hover { color: var(--sp-silver); }
+.pool-tab.active { color: var(--sp-silver-bright); }
+.pool-tab::after {
+  content: ''; position: absolute; bottom: -1px; left: 12px; right: 12px; height: 2px;
+  background: transparent; transition: background 0.3s;
+}
+.pool-tab.active::after { background: var(--sp-silver); }
+.pool-tab .count { font-size: 11px; color: var(--sp-text-faint); margin-left: 6px; font-weight: 400; }
+
+/* Fluent Card */
+.fcard {
+  background: var(--sp-bg-card); border: 1px solid var(--sp-border);
+  border-radius: 2px; padding: 18px; box-shadow: var(--sp-shadow-card);
+  transition: border-color 0.2s;
+}
+.fcard h3 {
+  font-family: var(--sp-serif); font-size: 14px; font-weight: 700;
+  color: var(--sp-silver); margin-bottom: 14px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--sp-border); letter-spacing: 0.03em;
+}
+.pool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+@media (max-width: 768px) { .pool-grid { grid-template-columns: 1fr; } }
+
+/* Stats grid */
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.stat-item { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--sp-border); font-size: 13px; }
+.stat-item .label { color: var(--sp-text-dim); }
+.stat-item .val { font-weight: 600; color: var(--sp-text); }
+
+/* Fluent Table */
+.ftable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ftable thead th {
+  text-align: left; padding: 8px 10px; font-weight: 600; font-size: 12px;
+  color: var(--sp-text-faint); border-bottom: 1px solid var(--sp-border);
+  font-family: var(--sp-serif); letter-spacing: 0.03em;
+}
+.ftable tbody td { padding: 6px 10px; border-bottom: 1px solid var(--sp-border); vertical-align: middle; }
+.ftable tbody tr:hover td { background: var(--sp-bg-card-hover); }
+.ftable tbody td.td-name { font-weight: 600; color: var(--sp-text); }
+.ftable tbody td.td-name.star5 { color: var(--sp-gold-bright); }
+.ftable tbody td.td-name.star4 { color: var(--sp-silver); }
+.ftable tbody td.td-type { color: var(--sp-text-dim); font-size: 12px; }
+.ftable tbody td.td-level { color: var(--sp-text-faint); font-size: 12px; }
+.ftable tbody td.td-time { color: var(--sp-text-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ftable tbody td.td-pool { color: var(--sp-text-faint); font-size: 11px; }
+
+/* Tags */
+.tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; }
+.tag.character { background: rgba(160,176,192,0.12); color: var(--sp-silver); }
+.tag.motive { background: rgba(184,160,112,0.12); color: var(--sp-gold); }
+
+/* Distribution bars */
+.dist-bars { display: flex; align-items: flex-end; gap: 3px; height: 80px; padding: 8px 0; }
+.dist-bar { flex: 1; min-width: 6px; background: var(--sp-silver-dim); border-radius: 1px 1px 0 0; transition: height 0.4s; position: relative; }
+.dist-bar:hover { background: var(--sp-silver); }
+.dist-bar .tip { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--sp-bg-card); border: 1px solid var(--sp-border); color: var(--sp-text); padding: 3px 8px; border-radius: 2px; font-size: 11px; white-space: nowrap; z-index: 10; }
+.dist-bar:hover .tip { display: block; }
+.dist-labels { display: flex; gap: 3px; font-size: 10px; color: var(--sp-text-faint); }
+.dist-labels span { flex: 1; text-align: center; min-width: 6px; }
+
+/* Divider */
+.sp-divider { display: block; margin: 14px 0; border: none; border-top: 1px solid var(--sp-border); }
+
+/* Toast */
+.toast-container { position: fixed; bottom: 20px; right: 24px; width: 300px; pointer-events: none; z-index: 9999; }
+.toast {
+  pointer-events: all; display: grid; grid-template-columns: auto 1fr auto;
+  padding: 14px; border-radius: 2px; border: 1px solid var(--sp-border);
+  box-shadow: var(--sp-shadow); background: var(--sp-bg-card); color: var(--sp-text);
+  font-size: 13px; margin-top: 12px; animation: toast-in 0.3s ease forwards;
+}
+.toast__media { display: flex; padding-top: 2px; padding-right: 10px; font-size: 16px; align-items: flex-start; }
+.toast__content { grid-column: 2 / 3; min-width: 0; }
+.toast__title { font-weight: 600; font-family: var(--sp-serif); }
+.toast__body { padding-top: 4px; font-size: 13px; color: var(--sp-text-dim); }
+.toast__close { grid-column: 3; display: flex; align-items: flex-start; padding-left: 12px; background: none; border: none; cursor: pointer; color: var(--sp-text-faint); padding: 0; font-size: 16px; }
+.toast--success .toast__media { color: var(--sp-gold); }
+.toast--error .toast__media { color: var(--sp-red); }
+.toast--info .toast__media { color: var(--sp-silver); }
+.toast--exit { animation: toast-out 0.2s ease forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toast-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Empty state */
+.empty-state { text-align: center; color: var(--sp-text-faint); padding: 40px; font-family: var(--sp-serif); }
+
+/* Footer */
+.site-footer { padding: 24px 0; text-align: center; font-size: 12px; color: var(--sp-text-faint); font-family: var(--sp-serif); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="container header-inner">
+    <div>
+      <h1 style="display:flex;align-items:center;gap:14px">
+        <svg width="140" height="46" viewBox="0 0 470.34 155.66" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;color:var(--sp-silver-bright)"> <defs>  <style>   .cls-1 {    fill: currentColor;   }  </style> </defs> <g id="_图层_1-2" data-name="图层_1">  <g>   <polygon class="cls-1" points="174.84 77.73 163.53 69.53 163.53 75.1 138.33 75.1 138.33 77.73 147.42 77.73 144.14 94.2 136.06 94.2 136.06 96.83 143.61 96.83 139.8 116.03 149.44 121.05 154.28 96.83 171.28 96.83 167.84 94.34 167.84 94.2 167.66 94.2 159.98 88.64 159.98 94.2 154.79 94.2 158.07 77.73 174.84 77.73"/>   <path class="cls-1" d="M243.1,76.7v1.21l1.24-.18s10.25-13.35,20.6-13.27h26.51s5.23.36,5.32-3.58h-59.63v1.97s9.61,4.34,5.96,13.86Z"/>   <path class="cls-1" d="M389.73,10.42s5.32-4.58,11.75-3.61c0,0,32.32.06,19.53,24.32-3.52,2.72-6.55,4.72-8.68,6.05-3.16,1.95-5.35,3.07-8.59,5.52-2.09,1.57-3.69,3.01-4.73,3.99.68.02,1.59.12,2.62.44,1.33.42,2.3,1.04,2.92,1.51v-1.95l14.09-10.66,9.77,6.3h5.12s8.48-47.51-40.42-35.28l-13.73,5.37s8.28,2.52,10.35-2Z"/>   <path class="cls-1" d="M250.13,24.25c3.3,2.25,10.31.56,10.31.56,7,.47,12.32,7.65,12.32,7.65,3.17,4.63-1.97,9.9-1.97,9.9l-1.48-1.87-1,.36c3.4,7.1,6.39,15.71,6.39,15.71l1.27.45.62-1.45-1.22-2.21c-1.95-4.4,1.74-6.62,1.74-6.62,2.52-.74,3.99,1.33,3.99,1.33.06.03,1.06.53,1.93,0,.77-.47,1.12-1.53.74-2.51-2.22-3.4-6.21-15.31-6.21-15.31-.45-2.15-9.77-6.88-9.77-6.88-8.28,2.22-19.52-1.33-19.52-1.33.21,1.18,1.84,2.22,1.84,2.22Z"/>   <path class="cls-1" d="M167.84,51.23v5.56h-15.42c13.98-11.84,18.87-19.98,18.87-19.98l-14-6.58-2.9,1.48c8.01,6.64-28.57,43.64-29.61,44.68,10.02-6.03,18.06-11.81,24.49-16.98h29.88l-11.31-8.19Z"/>   <path class="cls-1" d="M131.65,95.52l4.41-5.87s-7.04-3.01-17.16-4.93l7-35.16-9.66-5.02-1,5.02h-42.6c8.18-7.94,12.74-13.27,12.74-13.27l.3-1.33c-6.65-.74-2.96-5.83-2.96-5.83,10.64-7.39,22.18-2.37,22.18-2.37.29,8.39-14.27,14.83-15.18,15.22,10.34-1.51,22.51-15.66,22.51-15.66,15.52-15.52,27.21-19.08,27.21-19.08,14.89-6.71,25.77-3.36,25.77-3.36,8.37.45,9.07,3.99,9.07,3.99l.54-1.03c-.3-3.45-5.08-5.18-5.08-5.18-4.38.94-13.11-.48-13.11-.48l-2.72-1.18h-3.05l-3.6.39c-10.35,2.55-20.56,11.93-20.56,11.93l-8.72,6.56-6.61,4.58-2.01.98-1.63.2-2.81-1.48-.35-1.22-1.22-1.09h-3.75l-.98.44-8.53.2-6.71-.2-9.31,5.53-10.6,7.68.47,1.06c8.65.82,5.76,11.32,5.76,11.32.02.82-.21,1.74-.57,2.69h-8.9l-9.64-5.02-9.81,49.22c-5.59,5.31-8.6,8.71-8.6,8.71h-2.07v-5.91l1.38-5.12c-5.41,6.11-9.46,6.5-9.46,6.5-2.46,7.98-10.75,16.27-10.75,16.27-6.3,6.8-8.18,10.75-8.18,10.75-4.34,10.25-2.86,11.23-2.86,11.23l1.68,2.07,1.18.8v-.89l.79-.7c-.56-.44-1.33-1.18-1.81-2.31-.65-1.51-.8-3.67.33-5.26t.11-.14c.97-1.42,1.92-2.86,2.89-4.29.95-1.42,1.89-2.84,2.83-4.26,11.65-12.64,23.7-13,29.54-12.21l-5.41,27.16,9.66,5.02,1.21-6.12h55.01l-.23,1.1,9.66,5.02,10.91-54.81c11.38,1.57,13.08,9.16,13.08,9.16ZM98.74,132.43h-54.99l8.27-41.54c5.97-8.18,10.43-10.76,10.43-10.76l3.55,15.39,7.89,8.53,2.95-5.71c9.87-6.3,25.05-10.64,25.05-10.64,2.15-.51,4.14-.88,6-1.13l-9.15,45.88ZM108.49,83.53c-13.74.06-33.72,6.71-33.72,6.71-.2,2.18-3.25,3.16-3.25,3.16-4.43,1.77-7-7.2-7-7.2v-15.12h-1.03c.14,3.02-1.53,4.87-1.53,4.87-2.96,2.22-5.71,4.38-8.25,6.47l6.02-30.23h8.12c-1.71,2.93-4.04,5.56-4.32,5.88,2.3-2.06,4.43-4.02,6.39-5.88h44.8l-6.23,31.34Z"/>   <path class="cls-1" d="M462.95,67.78l-4.1.57-5.43,4.53s-30.85,17.55-58.85,44.76c0,0-2.18-2.66-2.37-8.68.02,0,.02-.02.02-.02.05-.05.09-.09.14-.14,1.24-1.24,2.19-2.31,2.75-3.16.02,0,.02-.02.02-.02v-.02c6.38-7.38,21.12-25.17,23.51-34.31l-2.86-.09s-2.27,4.53-10.45,5.71h-2.96s0,.02-.02.03c-.21.48-3.39,7.74-9.43,17.53-.71,1.12-1.44,2.28-2.21,3.48-2.09-20.2.08-35.31,2.63-45.14h36.61v-.12l-3.48-2.51-7.85-5.67v5.67h-24.56c1.89-6.41,3.78-10.05,4.23-10.87.06-.11.09-.17.09-.17l-10.02-9.86c-1.75,5.73-3.54,12.76-4.85,20.89h-19.74l-10.9-4.34s-.48,5.94-2.01,15h-.03s-3.34.03-9.3,1.1l5.03-25.23-9.66-5.03-6.56,32.94c-6.83,1.98-15.16,5.02-24.58,9.66l-3.33-12.26c-1.32,3.36-4.96,8.37-8.97,13.3-5.84,7.18-12.65,13.48-20.04,19.05-7.17,5.4-14.63,11.67-22.29,18.96l-10.05,1.54-3.95,5.71s-8.96,5.31-19.29,9.7c-3.52-3.72-9.02-10.61-13.97-21.42,14-7.77,23.2-16.1,23.2-16.1h3.2l1.53-1.53h-24.11l-1.44,1.47c.71-.2,3.54-.51,3.85,0,.21.35-.15.95-.35,1.27-2.74,4.16-5.61,7.51-7.98,9.98-2.6-6.56-4.9-14.35-6.5-23.45h12.64l-.06.26,9.66,5.03,4.1-20.6-6.76-8.09,9.36-4.94.21-1.03-6.8-8.13,9.4-4.97.05-.17-9.66-5.03-.74,3.94h-19.83l-.03-.05-9.66-5.03-16.93,85.06,9.64,5.03,8.22-41.27h5.93c-.27,6.08-.27,16.66,1.97,28.74-5.85,4.66-11.35,8.15-11.68,8.36,4.34-1.44,8.47-3.16,12.35-5,.29,1.32.6,2.65.94,3.99-1.1.5-13.32,5.99-29.92,9.51,0,0-5.76,1.33-7.78-.29,0,0-2-1.41-2.3-3.51,2.89-1.86,5.47-3.79,7.54-5.74-.76.35-13.14,5.97-29.99,9.54,0,0-5.77,1.33-7.78-.29,0,0-2.62-1.83-2.31-4.44l-.77-.15-1.6,17.4s20-6.98,33.98-15.72l-1.45,15.72s30.31-10.58,42.4-21.98c1.53,6.03,3.66,12.27,6.62,18.38.92,1.9,1.92,3.79,3.01,5.65l26.74-12.2,12.43-8.68s8.48-6.32,12.62-5.32c0,0,33.71-1.98,39.62,14.78l11.44-10.64s-21.89-9.28-53.24-6.71c0,0,36.9-32.68,72.57-42.67l-4.47,22.46,9.13,4.76c-4.58,1.5-10.1,3.05-16.2,4.35,0,0-5.76,1.33-7.78-.3,0,0-2.62-1.81-2.31-4.43l-.77-.15-1.6,17.4s22.72-7.94,36.67-17.47c-5.38,15.58-13.3,31.59-24.87,42.75.82-.57,27.1-19.36,40.48-60.21h9.99l-4.13,20.71-.74,3.69c-1.63,3.96-5.41,4.08-5.41,4.08l-7.59-.59c3.39.95,7.59,2.86,11.35,4.76l-.05.24,9.66,5.03,8.01-40.22-9.66-5.03-.94,4.7h-9.67c2.15-7.01,3.84-14.66,4.91-22.95h19.67c-1.01,7.01-1.66,14.78-1.63,23.2.03,9.98,1.57,21.93,2.95,29.78l.14.98c-5.32,7.15-11.82,14.69-19.48,21.5-.89.83-1.81,1.62-2.75,2.4-.73.6-1.47,1.19-2.21,1.8-.73.57-1.42,1.12-2.12,1.63-.09.06-.2.14-.29.21-10.07,7.39-16.81,8.78-16.81,8.78l-6.23.39v.65c-.26,3.05-6.09,4.87-6.09,4.87l-.89,1.35c38.89-11.1,58.77-35.48,58.77-35.48.24.94.48,1.86.73,2.74.36.89.82,2.24.94,3.95.12,1.66-.12,3.02-.35,3.95l-5.9,7.24s18.87,2.6,21.6,4.6h1.77v-1.19s-5.11-.44-4.37-6.58c0,0,13.12-27.13,50.38-54.15,0,0,15.18-8.68,18.68-8.09l.39-1.42s-3.3-1.8-7.39,1.83ZM196.35,39.43h19.82l-3.51,17.36h-19.82l3.51-17.36ZM194.46,75.1s-.14,1.01-.26,2.81h-5.56l3.67-18.49h19.83l-3.69,18.49h-13.57c-.15-.92-.3-1.86-.42-2.81ZM342.93,93.36c-2.15.83-4.94,1.86-8.22,2.93l5.85-29.34c2.83-.38,5.64-.59,8.37-.56l.89.14c-1.51,7.83-3.72,17.19-6.89,26.83Z"/>   <path class="cls-1" d="M142.91,147.97c-.11,0-.15.03-.17.12,0,.04,0,.12.06.14l.46.09c.27.05.34.23.26.62l-1.12,5.27c-.15.72-.44.97-.97.97h-.3c-.05,0-.08.03-.1.12-.02.07-.01.14.02.14h2.95c.11,0,.15-.04.17-.12,0-.04.04-.12-.06-.14l-.44-.09c-.27-.05-.36-.23-.29-.56l1.13-5.33c.15-.72.44-.97.96-.97h.3c.05,0,.08-.04.1-.12.01-.07.01-.14-.02-.14h-2.95Z"/>   <path class="cls-1" d="M161.35,153.47l-.46.51c-.85.93-1.33,1.2-2,1.2h-1.2c-.33,0-.42-.18-.32-.65l1.14-5.34c.16-.78.25-.83.57-.86l.83-.09c.09-.02.14-.07.15-.14.02-.09-.05-.16-.2-.16l-1.32.05-1.59-.05c-.28-.02-.45.12-.46.19-.02.09.06.14.23.14h.21c.49,0,.69.09.62.41l-1.07,5.04c-.29,1.34-.4,1.46-1.19,1.46h-.12c-.18,0-.24.03-.26.14-.02.1,0,.12.22.12h5.17c.14,0,.32-.02.66-.05.27-.33.33-.55.54-1.04l.26-.63c.07-.14.08-.21.1-.3.03-.16.03-.23-.04-.23-.11,0-.33.12-.47.28Z"/>   <path class="cls-1" d="M179.29,147.92c-.18,0-.81.09-1.2.09-.28,0-1.31-.12-1.51-.1-.15.02-.23.07-.25.18-.01.07.02.09.09.09h.3c.37,0,1.11.25.74.83l-2.85,4.53-.36.39-1.03-5.2c-.05-.19.06-.37.44-.42l.68-.11c.22-.03.27-.03.29-.12.02-.09-.02-.14-.16-.14l-1.74.07-1.42-.04c-.11,0-.15.04-.17.14-.03.14.02.18.31.18s.57.21.66.63l1.31,6.21c.05.26.04.46.18.46.18,0,.29-.21.34-.28l3.93-6.19c.45-.7.86-.88,1.18-.9.32-.02.49.02.53-.16.02-.11-.1-.12-.27-.12Z"/>   <path class="cls-1" d="M193.45,147.97h-5.08c-.05,0-.08.05-.09.11-.01.05,0,.16.16.18l.55.07c.22.04.32.18.29.28l-.87,4.07c-.33,1.57.67,2.89,2.35,2.89,1.5,0,2.59-.48,2.66-.56.02-.02.05-.09.08-.19l.43-1.45c.04-.18.01-.23-.11-.23-.09,0-.11.02-.24.19l-.58.83c-.45.63-1.28,1.11-1.97,1.11-1.52,0-1.92-.83-1.58-2.45l.11-.53c.04-.19.25-.34.55-.35l2.26-.11c.11,0,.21-.18.23-.25.03-.12-.02-.33-.25-.33h-2.59l.54-2.52c.05-.21.12-.41.33-.41l2.12-.03c.55-.02.85.16,1.22.92l.19.42c.06.12.2.23.29.23.05,0,.08-.05.11-.19.01-.07.03-.12.02-.18l.02-.58c0-.39.01-.56-.09-.85-.23-.05-.37-.09-1.07-.09Z"/>   <path class="cls-1" d="M209.11,147.97h-3.53c-.28,0-.45.12-.47.19-.02.09.06.14.23.14h.21c.49,0,.72.09.65.4l-1.17,5.52c-.16.78-.25.85-.57.88l-.74.07c-.07,0-.12.07-.14.14-.02.1.03.18.17.18l1.2-.07,1.5.07c.28.02.45-.14.47-.21.01-.07-.08-.14-.25-.14-.71,0-.76-.07-.69-.39l.58-2.72c.04-.21.11-.26.34-.26h.9c1.39,0,1.76.69,1.56,1.62l-.23,1.08c-.08.37-.39.65-.91.65-.19,0-.31.05-.33.16-.03.12,0,.16.28.16l1.17-.04,1.36.05c.09,0,.13-.02.15-.11.02-.09,0-.14-.09-.16l-.39-.07c-.2-.04-.16-.42-.14-.51l.19-.9c.19-.9-.07-1.99-1.96-2.17l.82-.28c.84-.28,1.54-.86,1.7-1.62.12-.58.16-1.68-1.88-1.68ZM207.89,151.46l-.69.02c-.28,0-.41-.07-.48-.14l.57-2.66c.06-.3.31-.41.76-.41,1.38,0,1.93.71,1.74,1.59-.25,1.2-1.48,1.59-1.89,1.6Z"/>   <path class="cls-1" d="M235.27,145.16h-3.32c-.28,0-.45.11-.46.18-.02.09.06.14.23.14h.21c.49,0,.72.09.65.41l-1.79,8.43c-.16.78-.25.85-.57.88l-.86.07c-.08.04-.12.07-.14.14-.02.11.03.18.17.18l1.32-.07,1.64.07c.28.02.45-.14.47-.21.01-.07-.08-.14-.25-.14h-.21c-.49,0-.69-.07-.62-.39l.44-2.06c.03-.14.1-.21.26-.21.19,0,.44.19,1.33.19,2.2,0,4.51-1.46,5.03-3.93.38-1.8-.6-3.67-3.54-3.67ZM237.56,148.83c-.41,1.94-1.86,3.53-3.7,3.53-1.15,0-1.45-.58-1.26-1.46l1.09-5.15c.03-.12.12-.25.19-.25l1.03-.05h.44c1.75,0,2.54,1.76,2.19,3.39Z"/>   <path class="cls-1" d="M253.61,155.13c-.3,0-.57-.21-.66-.63l-1.21-5.7c-.04-.16,0-.44.03-.55.05-.25.05-.39-.04-.39s-.24.05-.33.07l-1.53.32c-.06.02-.1.07-.11.11-.02.09.11.16.25.23l.37.18c.21.11.17.19.14.25l-3.33,5.31c-.43.69-.85.86-1.18.88-.32.02-.49-.02-.53.16-.02.11.1.12.27.12s.81-.09,1.2-.09c.28,0,1.31.12,1.51.11.14-.02.23-.07.25-.18.01-.07-.02-.09-.09-.09h-.3c-.37,0-1.09-.25-.75-.81l.64-1.04c.21-.34.23-.34.29-.39.06-.05.34-.09.58-.09h1.94c.39,0,.42.11.52.55l.26,1.18c.05.25-.05.42-.44.48l-.68.1c-.22.03-.27.03-.29.12-.02.09.02.14.16.14l1.74-.07,1.42.04c.11,0,.15-.04.17-.14.03-.14-.01-.18-.31-.18ZM251.32,152.36c-.02.11-.16.16-.39.16h-1.38c-.46,0-.65-.07-.63-.19.03-.16.17-.37.22-.44l1.65-2.61.53,3s0,.07,0,.09Z"/>   <path class="cls-1" d="M269.37,153.47l-.46.51c-.85.93-1.33,1.2-2,1.2h-1.2c-.33,0-.42-.18-.32-.65l1.14-5.34c.17-.78.25-.83.57-.86l.83-.09c.09-.02.14-.07.15-.14.02-.09-.05-.16-.2-.16l-1.32.05-1.59-.05c-.28-.02-.45.12-.46.19-.02.09.06.14.23.14h.21c.49,0,.69.09.62.41l-1.07,5.04c-.28,1.34-.4,1.46-1.19,1.46h-.12c-.18,0-.24.03-.26.14-.02.1,0,.12.22.12h5.17c.14,0,.32-.02.66-.05.27-.33.33-.55.54-1.04l.26-.63c.06-.14.08-.21.1-.3.03-.16.03-.23-.04-.23-.11,0-.33.12-.47.28Z"/>   <path class="cls-1" d="M287.05,155.13c-.3,0-.57-.21-.66-.63l-1.21-5.7c-.04-.16,0-.44.03-.55.05-.25.05-.39-.04-.39s-.24.05-.33.07l-1.53.32c-.06.02-.1.07-.11.11-.02.09.11.16.25.23l.37.18c.21.11.17.19.14.25l-3.33,5.31c-.43.69-.85.86-1.18.88-.32.02-.49-.02-.53.16-.02.11.1.12.27.12s.81-.09,1.2-.09c.28,0,1.31.12,1.51.11.14-.02.23-.07.25-.18.01-.07-.02-.09-.09-.09h-.3c-.37,0-1.09-.25-.75-.81l.64-1.04c.21-.34.23-.34.29-.39.06-.05.34-.09.58-.09h1.94c.39,0,.42.11.52.55l.26,1.18c.05.25-.05.42-.44.48l-.68.1c-.22.03-.27.03-.29.12-.02.09.02.14.16.14l1.74-.07,1.42.04c.11,0,.15-.04.17-.14.03-.14-.01-.18-.31-.18ZM284.76,152.36c-.02.11-.16.16-.39.16h-1.38c-.46,0-.65-.07-.63-.19.03-.16.17-.37.22-.44l1.65-2.61.53,3s0,.07,0,.09Z"/>   <path class="cls-1" d="M303.62,148.75c0-.3.02-.33-.21-.33-.16,0-.24-.02-.31-.05-.91-.51-1.66-.58-2.15-.58-2.38,0-4.01,1.94-4.43,3.9-.42,1.97.42,3.98,3.05,3.98,2.1,0,3.21-.99,3.31-1.48.07-.34-.04-.56-.34-.56-.28,0-.46.16-.77.64-.47.7-1.3,1.13-1.97,1.13-1.94-.02-2.38-2.08-1.97-4.02.36-1.71,1.36-3.31,2.94-3.31,1.48,0,2.3.7,2.51,2.05.06.39.1.51.17.51s.14-.05.16-.16c.01-.05,0-.1,0-.16v-1.53Z"/>   <path class="cls-1" d="M317.81,147.97h-5.08c-.05,0-.08.05-.09.11-.01.05,0,.16.16.18l.55.07c.22.04.32.18.29.28l-.87,4.07c-.33,1.57.67,2.89,2.35,2.89,1.5,0,2.59-.48,2.66-.56.02-.02.05-.09.08-.19l.43-1.45c.04-.18.01-.23-.11-.23-.09,0-.11.02-.24.19l-.58.83c-.45.63-1.28,1.11-1.97,1.11-1.52,0-1.92-.83-1.58-2.45l.11-.53c.04-.19.25-.34.55-.35l2.26-.11c.1,0,.21-.18.23-.25.03-.12-.02-.33-.25-.33h-2.59l.54-2.52c.05-.21.12-.41.33-.41l2.12-.03c.55-.02.85.16,1.22.92l.19.42c.06.12.2.23.29.23.05,0,.08-.05.11-.19.01-.07.03-.12.02-.18l.02-.58c0-.39.01-.56-.08-.85-.24-.05-.37-.09-1.07-.09Z"/>   <path class="cls-1" d="M129.28,145.13c-1.65,0-3.13.97-3.47,2.54-.38,1.78,1.53,2.59,2.79,3.27.86.47,1.91,1.24,1.67,2.37-.19.91-1.24,1.99-2.6,1.99-1.29,0-1.84-.92-1.98-1.61-.11-.5-.23-.93-.73-.93-.4,0-.7.26-.79.69-.18.86.81,2.12,3.12,2.12,1.88,0,3.55-1.12,3.94-2.96.62-2.89-5-2.55-4.38-5.46.19-.91,1.23-1.81,2.38-1.81.83,0,1.59.78,1.8,1.57l.28,1.02c.07.22.09.24.19.24.14,0,.21-.07.25-.29l.24-1.79c.02-.12.02-.21,0-.24-.05-.1-1.13-.74-2.73-.74Z"/>  </g> </g></svg>
+      </h1>
+      <div class="meta" id="header-meta">数据加载中...</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-back" onclick="exportJson()" title="导出 JSON">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M10 3v10M6 9l4 4 4-4M3 16h14"/></svg>
+        导出
+      </button>
+      <button class="btn-back" onclick="window.location.href='index.html'">← 返回导入</button>
+      <div class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" role="switch" tabindex="0" aria-label="切换深浅主题"></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="overview" class="overview"></div>
+  <div id="pool-tabs" class="pool-tabs"></div>
+  <div id="pool-content"></div>
+  <hr class="sp-divider">
+  <div class="site-footer">数据来源：游戏内抽卡记录 · The Silver Palace Gacha Records</div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ===== Theme =====
+const storageKey = 'sp-theme';
+const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('theme-toggle').classList.toggle('active', theme === 'dark');
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(storageKey, next); applyTheme(next);
+}
+applyTheme(localStorage.getItem(storageKey) || (mediaQuery.matches ? 'dark' : 'light'));
+mediaQuery.addEventListener('change', e => { if (!localStorage.getItem(storageKey)) applyTheme(e.matches ? 'dark' : 'light'); });
+
+// ===== Toast =====
+function showToast(intent, title, body) {
+  const el = document.createElement('div');
+  el.className = 'toast toast--' + intent;
+  const icons = {
+    success: '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm3.36 6.65-3.75 4.5a.5.5 0 0 1-.72.04l-2.25-2a.5.5 0 1 1 .66-.76l1.87 1.66 3.42-4.1a.5.5 0 0 1 .77.66Z"/></svg>',
+    error: '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M3.86 3.15a.5.5 0 0 0-.71.7L9.29 10l-6.14 6.15a.5.5 0 0 0 .7.7L10 10.72l6.15 6.14a.5.5 0 0 0 .7-.71L10.72 10l6.14-6.15a.5.5 0 0 0-.7-.7L10 9.29 3.86 3.14Z"/></svg>',
+    info: '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm.5 5.5a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM10 9a.5.5 0 0 1 .5.41V14.59a.5.5 0 0 1-1 0V9.41A.5.5 0 0 1 10 9Z"/></svg>'
+  };
+  el.innerHTML = '<div class="toast__media">' + (icons[intent] || icons.info) + '</div><div class="toast__content"><div class="toast__title">' + title + '</div>' + (body ? '<div class="toast__body">' + body + '</div>' : '') + '</div><button class="toast__close" onclick="dismissToast(this.parentElement)"><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path d="m4.09 4.22.06-.07a.5.5 0 0 1 .63-.06l.07.06L10 9.29l5.15-5.14a.5.5 0 0 1 .63-.06l.07.06c.18.17.2.44.06.63l-.06.07L10.71 10l5.14 5.15c.18.17.2.44.06.63l-.06.07a.5.5 0 0 1-.63.06l-.07-.06L10 10.71l-5.15 5.14a.5.5 0 0 1-.63.06l-.07-.06a.5.5 0 0 1-.06-.63l.06-.07L9.29 10 4.15 4.85a.5.5 0 0 1-.06-.63l.06-.07-.06.07Z"/></svg></button>';
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => dismissToast(el), 3000);
+}
+function dismissToast(el) { if (!el || el.classList.contains('toast--exit')) return; el.classList.add('toast--exit'); setTimeout(() => el.remove(), 200); }
+
+// ===== Data =====
+let RAW_RECORDS = [];
+let POOLS = {};
+let allPoolNames = [];
+let currentPool = null;
+
+function normalizeRecords(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (raw && Array.isArray(raw.log_data)) return raw.log_data;
+  if (raw && raw.data && Array.isArray(raw.data.log_data)) return raw.data.log_data;
+  if (raw && raw.data && Array.isArray(raw.data)) return raw.data;
+  return [];
+}
+
+function analyzePools(records) {
+  const pools = {};
+  for (const r of records) {
+    const name = r.pool_type_name || '未知卡池';
+    if (!pools[name]) pools[name] = { records: [], itemCounts: {}, typeCounts: {}, levelCounts: {} };
+    const p = pools[name];
+    p.records.push(r);
+    p.itemCounts[r.item_name || ''] = (p.itemCounts[r.item_name || ''] || 0) + 1;
+    p.typeCounts[r.item_type_name || ''] = (p.typeCounts[r.item_type_name || ''] || 0) + 1;
+    const lvl = Number(r.level) || 0;
+    p.levelCounts[lvl] = (p.levelCounts[lvl] || 0) + 1;
+  }
+  for (const k of Object.keys(pools)) {
+    pools[k].records.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    pools[k].itemCounts = Object.fromEntries(Object.entries(pools[k].itemCounts).sort((a, b) => b[1] - a[1]));
+    pools[k].typeCounts = Object.fromEntries(Object.entries(pools[k].typeCounts).sort((a, b) => b[1] - a[1]));
+    pools[k].levelCounts = Object.fromEntries(Object.entries(pools[k].levelCounts).sort((a, b) => b[0] - a[0]));
+  }
+  return pools;
+}
+
+function levelLabel(lvl) {
+  const n = Number(lvl) || 0;
+  if (n === 0) return '普通';
+  if (n === 1) return '5★';
+  if (n === 2) return '4★';
+  if (n === 4) return '限定';
+  return n + '★';
+}
+
+function levelCls(lvl) {
+  const n = Number(lvl) || 0;
+  if (n === 1) return 'star5';
+  if (n === 2) return 'star4';
+  if (n === 4) return 'star4';
+  return '';
+}
+
+function renderOverview() {
+  const total = RAW_RECORDS.length;
+  const poolCount = allPoolNames.length;
+  const distinctItems = new Set(RAW_RECORDS.map(r => r.item_name)).size;
+  const dates = RAW_RECORDS.map(r => r.date || '').filter(Boolean).sort();
+  const range = dates.length ? (dates[0] + ' ~ ' + dates[dates.length - 1]) : '暂无时间';
+  const star5Count = RAW_RECORDS.filter(r => r.level === 1).length;
+  const star4Count = RAW_RECORDS.filter(r => r.level === 2 || r.level === 4).length;
+  document.getElementById('overview').innerHTML = `
+    <div class="stat-card"><div class="label">总抽数</div><div class="value">${total.toLocaleString()}</div><div class="sub">${poolCount} 个卡池</div></div>
+    <div class="stat-card gold"><div class="label">5★角色</div><div class="value">${star5Count}</div><div class="sub">${total ? (star5Count / total * 100).toFixed(1) : 0}% 出率</div></div>
+    <div class="stat-card mist"><div class="label">4★/限定</div><div class="value">${star4Count}</div><div class="sub">${total ? (star4Count / total * 100).toFixed(1) : 0}% 出率</div></div>
+    <div class="stat-card"><div class="label">不同物品</div><div class="value">${distinctItems}</div><div class="sub">${poolCount ? (distinctItems / poolCount).toFixed(1) : 0} 种 / 池</div></div>
+    <div class="stat-card"><div class="label">时间跨度</div><div class="value" style="font-size:14px;line-height:1.8">${range}</div><div class="sub">${dates.length} 条带时间记录</div></div>
+  `;
+}
+
+function renderPoolTabs() {
+  let html = '';
+  allPoolNames.forEach((name, i) => {
+    const cnt = POOLS[name].records.length;
+    html += `<div class="pool-tab ${i === 0 ? 'active' : ''}" data-pool="${name}" onclick="switchPool('${name.replace(/'/g, "\\'")}')">${name}<span class="count">${cnt}</span></div>`;
+  });
+  document.getElementById('pool-tabs').innerHTML = html;
+}
+
+function renderPoolContent(poolName) {
+  const p = POOLS[poolName];
+  const el = document.getElementById('pool-content');
+  if (!p || !p.records.length) { el.innerHTML = '<div class="fcard"><div class="empty-state">该卡池暂无抽卡记录</div></div>'; return; }
+
+  const records = p.records;
+  const total = records.length;
+  const items = Object.entries(p.itemCounts);
+  const topItems = items.slice(0, 12);
+  const maxCount = topItems.length ? topItems[0][1] : 1;
+
+  // Type breakdown
+  let typeHtml = '';
+  for (const [type, count] of Object.entries(p.typeCounts)) {
+    const pct = (count / total * 100).toFixed(1);
+    const cls = type.includes('角色') ? 'character' : 'motive';
+    typeHtml += `<span class="tag ${cls}">${type}: ${count} (${pct}%)</span>`;
+  }
+
+  // Level distribution
+  let levelHtml = '';
+  const levelOrder = Object.keys(p.levelCounts).sort((a, b) => Number(b) - Number(a));
+  for (const lvl of levelOrder) {
+    const starLabel = levelLabel(lvl);
+    levelHtml += `<div class="stat-item"><span class="label">${starLabel}</span><span class="val">${p.levelCounts[lvl]}</span></div>`;
+  }
+
+  // Top items bars
+  let distHtml = '', lblHtml = '';
+  topItems.forEach(([name, count]) => {
+    distHtml += `<div class="dist-bar" style="height:${Math.max(4, count / maxCount * 60)}px"><div class="tip">${name}: ${count} 次</div></div>`;
+    lblHtml += `<span>${name.length > 4 ? name.slice(0, 4) + '…' : name}</span>`;
+  });
+
+  // Records table
+  let rowsHtml = '';
+  for (const r of records) {
+    const cls = r.item_type_name && r.item_type_name.includes('角色') ? 'character' : 'motive';
+    const lvlCls = levelCls(r.level);
+    rowsHtml += `<tr>
+      <td class="td-name ${lvlCls}">${r.item_name || ''}</td>
+      <td class="td-type"><span class="tag ${cls}">${r.item_type_name || ''}</span></td>
+      <td class="td-level">${levelLabel(r.level)}</td>
+      <td class="td-time">${r.date || ''}</td>
+    </tr>`;
+  }
+
+  el.innerHTML = `
+    <div class="pool-grid">
+      <div class="fcard">
+        <h3>卡池统计</h3>
+        <div class="stats-grid">
+          <div class="stat-item"><span class="label">总抽数</span><span class="val">${total}</span></div>
+          <div class="stat-item"><span class="label">不同物品</span><span class="val">${items.length}</span></div>
+          <div class="stat-item"><span class="label">5★角色</span><span class="val" style="color:var(--sp-gold-bright)">${p.levelCounts['1'] || 0}</span></div>
+          <div class="stat-item"><span class="label">4★/限定</span><span class="val">${(p.levelCounts['2'] || 0) + (p.levelCounts['4'] || 0)}</span></div>
+        </div>
+        <h3 style="margin-top:18px">物品类型分布</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${typeHtml || '<div class="empty-state" style="padding:10px">无类型数据</div>'}</div>
+        <h3 style="margin-top:18px">星级分布</h3>
+        <div class="stats-grid">${levelHtml || '<div class="empty-state" style="padding:10px">无星级数据</div>'}</div>
+      </div>
+      <div class="fcard">
+        <h3>高频物品 TOP${topItems.length}</h3>
+        <div class="dist-bars">${distHtml || '<div class="empty-state" style="padding:10px">无数据</div>'}</div>
+        <div class="dist-labels">${lblHtml}</div>
+      </div>
+    </div>
+    <hr class="sp-divider">
+    <div class="fcard">
+      <h3>抽卡记录（共 ${total} 条）</h3>
+      <table class="ftable">
+        <thead><tr><th>物品名称</th><th>类型</th><th>星级</th><th>时间</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function switchPool(name) {
+  currentPool = name;
+  document.querySelectorAll('.pool-tab').forEach(t => t.classList.toggle('active', t.dataset.pool === name));
+  renderPoolContent(name);
+}
+
+function renderAll() {
+  POOLS = analyzePools(RAW_RECORDS);
+  allPoolNames = Object.keys(POOLS).sort((a, b) => POOLS[b].records.length - POOLS[a].records.length);
+  renderOverview();
+  renderPoolTabs();
+  if (allPoolNames.length) switchPool(allPoolNames[0]);
+  else document.getElementById('pool-content').innerHTML = '<div class="fcard"><div class="empty-state">暂无抽卡记录数据</div></div>';
+  const earliest = RAW_RECORDS.reduce((min, r) => { const d = r.date || ''; return d && d < min ? d : min; }, '9999');
+  document.getElementById('header-meta').textContent = `共 ${RAW_RECORDS.length} 条 · ${allPoolNames.length} 个卡池 · ${earliest === '9999' ? '-' : earliest}`;
+}
+
+function exportJson() {
+  if (!RAW_RECORDS.length) { showToast('warning', '暂无数据', '没有可导出的记录', 5000); return; }
+  // Map pool_type_name → pool_id
+  const poolIdMap = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001' };
+  // Group records by pool_id
+  const grouped = {};
+  for (const r of RAW_RECORDS) {
+    const pid = poolIdMap[r.pool_type_name] || r.pool_type_name;
+    if (!grouped[pid]) grouped[pid] = [];
+    // Reorder fields: pool_id first, then original fields
+    grouped[pid].push({
+      pool_id: pid,
+      pool_type_name: r.pool_type_name || '',
+      item_name: r.item_name || '',
+      item_type_name: r.item_type_name || '',
+      date: r.date || '',
+      level: r.level || 0,
+    });
+  }
+  const blob = new Blob([JSON.stringify(grouped, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'silverpalace_gacha_' + new Date().toISOString().slice(0,10) + '_' + Object.keys(grouped).length + 'pools.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('success', '导出成功', Object.keys(grouped).length + ' 个卡池 · ' + RAW_RECORDS.length + ' 条记录', 3000);
+}
+
+function loadAndRender() {
+  const stored = sessionStorage.getItem('sp_gacha_data');
+  if (!stored) {
+    document.getElementById('overview').innerHTML = '<div class="empty-state">暂无数据，请先 <a href="index.html">导入抽卡记录</a></div>';
+    setTimeout(() => window.location.href = 'index.html', 2000);
+    return;
+  }
+  RAW_RECORDS = normalizeRecords(JSON.parse(stored));
+  if (!RAW_RECORDS.length) { document.getElementById('overview').innerHTML = '<div class="empty-state">抽卡记录为空</div>'; return; }
+  renderAll();
+}
+
+loadAndRender();
+</script>
+</body>
+</html>
