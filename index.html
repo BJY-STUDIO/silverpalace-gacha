@@ -456,8 +456,10 @@ function handleHarImport(file) {
       const allRecords = [];
       const fallbackPools = [];
       for (const pid of poolIds) {
+        await new Promise(r => setTimeout(r, 300));
         const label = POOL_LABELS[pid] || (pid.startsWith('name:') ? pid.slice(5) : pid);
         const cap = captured[pid];
+        let lastErr = null;
         if (poolTokens[pid]) {
           try {
             const res = await fetchPoolByToken(poolTokens[pid]);
@@ -466,11 +468,11 @@ function handleHarImport(file) {
               if (!res.complete) fallbackPools.push(label + '(在线分页未走完)');
               continue;
             }
-          } catch (err) { /* token expired or API error: fall back to HAR captured pages */ }
+          } catch (err) { lastErr = err; }
         }
         if (cap && cap.records.length) {
           allRecords.push(...cap.records);
-          fallbackPools.push(label + '(仅 HAR 抓包页，不完整)');
+          fallbackPools.push(label + (lastErr ? '(在线抓取失败: ' + lastErr.message + '，仅 HAR 抓包页)' : '(仅 HAR 抓包页，不完整)'));
         }
       }
       if (!allRecords.length) {
@@ -588,10 +590,19 @@ const API = '/api/server/index.php/gacha/get_list';
 
 function fetchPage(token, page, cursor) {
   const url = API + '?page=' + page + '&cursor=' + encodeURIComponent(cursor || '') + '&t=' + Date.now();
-  return fetch(url, {
+  let attempt = 0;
+  const tryOnce = () => fetch(url, {
     headers: { 'Authorization': 'Bearer ' + token }
   }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(d => { if (d.code !== 0) throw new Error(d.desc || '接口错误'); return d; });
+  // Transient network failures (e.g. QUIC/UDP interference) must not drop a whole pool:
+  // retry up to 3 attempts with backoff.
+  const retry = (err) => {
+    attempt++;
+    if (attempt >= 3) throw err;
+    return new Promise(r => setTimeout(r, 600 * attempt)).then(tryOnce).catch(retry);
+  };
+  return tryOnce().catch(retry);
 }
 
 function resolveToken(input) {
@@ -620,6 +631,7 @@ async function fetchPoolByToken(token) {
     fetched++;
     const nextCursor = data.data && data.data.next_cursor ? data.data.next_cursor : '';
     if (!nextCursor) break;
+    await new Promise(r => setTimeout(r, 250));
     cursor = nextCursor; page++;
   }
   const complete = expectedPages === null || expectedPages <= 1 || fetched >= expectedPages;
