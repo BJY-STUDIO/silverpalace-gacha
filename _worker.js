@@ -37,10 +37,11 @@ export default {
       return proxy(request, 'https://pd-release-cn-gacha.happyelement.com.cn' + apiPath + url.search);
     }
 
-    // Proxy /news/* to the official news API
+    // Proxy /news/* to the official news API (leyuansu is the primary source:
+    // it carries the full archive; the elementagames mirror lags behind).
     if (url.pathname.startsWith('/news/')) {
       const newsPath = url.pathname.slice('/news/'.length);
-      return proxy(request, 'https://silverpalace.elementagames.com/server/index.php/home/' + newsPath + url.search);
+      return proxy(request, 'https://silverpalace.leyuansu.com/server/index.php/home/' + newsPath + url.search);
     }
 
     // Serve static assets via the Pages ASSETS binding.
