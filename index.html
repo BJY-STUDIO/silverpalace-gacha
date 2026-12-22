@@ -568,6 +568,41 @@ function handleHarImport(file) {
         cap.pages.add(pageKey);
         for (const r of logData) cap.records.push(normalizeRecord(r));
       }
+      // Extract account-level credentials (pool-agnostic) so ONE pool's HAR can
+      // mint tokens for ALL pools via the Worker (keys live in Cloudflare secrets).
+      const cred = { channelToken: '', heiToken: '', udid: '', roleId: '', userId: '', worldId: '' };
+      for (const entry of entries) {
+        const url = entry.request.url || '';
+        const ct = url.match(/[?&]channel_token=([^&]+)/); if (ct && !cred.channelToken) cred.channelToken = ct[1];
+        const ht = url.match(/[?&]hei_token=([^&]+)/); if (ht && ht[1].length > cred.heiToken.length) cred.heiToken = ht[1];
+        const ud = url.match(/[?&]udid=([^&]+)/); if (ud && !cred.udid) cred.udid = ud[1];
+        if (url.includes('gacha/redirect')) {
+          const r = url.match(/[?&]role_id=([^&]+)/); if (r && !cred.roleId) cred.roleId = r[1];
+          const u = url.match(/[?&]user_id=([^&]+)/); if (u && !cred.userId) cred.userId = u[1];
+          const w = url.match(/[?&]world_id=([^&]+)/); if (w && !cred.worldId) cred.worldId = w[1];
+        }
+      }
+      const credComplete = cred.channelToken && cred.heiToken && cred.udid && cred.roleId && cred.userId && cred.worldId;
+      if (credComplete) {
+        try {
+          showToast('info', '一份凭证补全全部卡池', '正在用账号凭证换取全部卡池记录…', 4000);
+          const mr = await fetch('/api/mint-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cred) });
+          const md = await mr.json();
+          if (mr.ok && md.pools) {
+            const minted = [];
+            let okPools = 0;
+            for (const [pid, v] of Object.entries(md.pools)) {
+              if (v.records && v.records.length) { okPools++; for (const r of v.records) minted.push({ pool_id: pid, ...normalizeRecord(r) }); }
+            }
+            if (minted.length) {
+              sessionStorage.setItem('sp_gacha_data', JSON.stringify(minted));
+              showToast('success', '补全成功', '一份凭证补全 ' + okPools + ' 个卡池 · 共 ' + minted.length + ' 条记录', 5000);
+              setTimeout(() => window.location.href = 'analysis.html', 800);
+              return;
+            }
+          }
+        } catch (mintErr) { /* fall through to per-pool token logic */ }
+      }
       const poolIds = Array.from(new Set([...Object.keys(poolTokens), ...Object.keys(captured)]));
       if (!poolIds.length) {
         showToast('error', '未找到记录', 'HAR 中没有 gacha/redirect token 或 get_list 响应数据', 5000);
