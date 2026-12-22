@@ -30,6 +30,8 @@
   --sp-accent-glow: rgba(160,176,192,0.15);
   --sp-red: #c07070;
   --sp-green: #80a878;
+  --sp-purple: #9a7ab8;
+  --sp-purple-bright: #c0a0e0;
   --sp-serif: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
   --sp-sans: "Segoe UI", "Microsoft YaHei", sans-serif;
   --sp-shadow: 0 4px 24px rgba(0,0,0,0.4);
@@ -57,6 +59,8 @@
   --sp-accent-glow: rgba(74,90,106,0.1);
   --sp-red: #a04040;
   --sp-green: #508050;
+  --sp-purple: #8a6aa8;
+  --sp-purple-bright: #6a4a8a;
   --sp-shadow: 0 4px 24px rgba(0,0,0,0.08);
   --sp-shadow-card: 0 2px 8px rgba(0,0,0,0.06);
 }
@@ -122,6 +126,8 @@ a { color: var(--sp-silver); text-decoration: none; }
 .stat-card .sub { font-size: 12px; color: var(--sp-text-faint); margin-top: 4px; }
 .stat-card.gold .value { color: var(--sp-gold-bright); }
 .stat-card.mist .value { color: var(--sp-mist); }
+.stat-card.purple .value { color: var(--sp-purple-bright); }
+.stat-card.gray .value { color: var(--sp-silver-dim); }
 
 /* Pool Tabs */
 .pool-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--sp-border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -171,16 +177,19 @@ a { color: var(--sp-silver); text-decoration: none; }
 .ftable tbody tr:hover td { background: var(--sp-bg-card-hover); }
 .ftable tbody td.td-name { font-weight: 600; color: var(--sp-text); }
 .ftable tbody td.td-name.star5 { color: var(--sp-gold-bright); }
-.ftable tbody td.td-name.star4 { color: var(--sp-silver); }
+.ftable tbody td.td-name.star4 { color: var(--sp-purple-bright); }
+.ftable tbody td.td-name.star3 { color: var(--sp-silver-dim); }
 .ftable tbody td.td-type { color: var(--sp-text-dim); font-size: 12px; }
 .ftable tbody td.td-level { color: var(--sp-text-faint); font-size: 12px; }
 .ftable tbody td.td-time { color: var(--sp-text-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ftable tbody td.td-pool { color: var(--sp-text-faint); font-size: 11px; }
 
-/* Tags */
+/* Tags: type tags neutral; rarity tags 3★gray / 4★purple / 5★gold */
 .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 2px; font-size: 11px; font-weight: 600; }
-.tag.character { background: rgba(160,176,192,0.12); color: var(--sp-silver); }
-.tag.motive { background: rgba(184,160,112,0.12); color: var(--sp-gold); }
+.tag.character, .tag.motive { background: rgba(160,176,192,0.10); color: var(--sp-text-dim); }
+.tag.r3 { background: rgba(138,138,154,0.14); color: var(--sp-silver-dim); }
+.tag.r4 { background: rgba(154,122,184,0.16); color: var(--sp-purple-bright); }
+.tag.r5 { background: rgba(184,160,112,0.16); color: var(--sp-gold-bright); }
 
 /* Distribution bars */
 .dist-bars { display: flex; align-items: flex-end; gap: 3px; height: 80px; padding: 8px 0; }
@@ -376,6 +385,7 @@ function levelCls(lvl) {
   const s = starOf(lvl);
   if (s === 5) return 'star5';
   if (s === 4) return 'star4';
+  if (s === 3) return 'star3';
   return '';
 }
 
@@ -510,8 +520,8 @@ function renderOverview() {
   document.getElementById('overview').innerHTML = `
     <div class="stat-card"><div class="label">总抽数</div><div class="value">${total.toLocaleString()}</div><div class="sub">${poolCount} 个卡池</div></div>
     <div class="stat-card gold"><div class="label">5★</div><div class="value">${star5}</div><div class="sub">${pct(star5)}% 出率 · 限定 ${limited}</div></div>
-    <div class="stat-card"><div class="label">4★</div><div class="value">${star4}</div><div class="sub">${pct(star4)}% 出率</div></div>
-    <div class="stat-card mist"><div class="label">3★</div><div class="value">${star3}</div><div class="sub">${pct(star3)}% 出率</div></div>
+    <div class="stat-card purple"><div class="label">4★</div><div class="value">${star4}</div><div class="sub">${pct(star4)}% 出率</div></div>
+    <div class="stat-card gray"><div class="label">3★</div><div class="value">${star3}</div><div class="sub">${pct(star3)}% 出率</div></div>
     <div class="stat-card"><div class="label">不同物品</div><div class="value">${distinctItems}</div><div class="sub">${poolCount ? (distinctItems / poolCount).toFixed(1) : 0} 种 / 池</div></div>
     <div class="stat-card"><div class="label">时间跨度</div><div class="value" style="font-size:14px;line-height:1.8">${range}</div><div class="sub">${dates.length} 条带时间记录</div></div>
   `;
@@ -549,7 +559,7 @@ function renderPoolContent(poolName) {
   let levelHtml = '';
   for (const s of [5, 4, 3]) {
     if (!p.starCounts[s]) continue;
-    levelHtml += `<div class="stat-item"><span class="label">${s}★</span><span class="val">${p.starCounts[s]}</span></div>`;
+    levelHtml += `<div class="stat-item"><span class="label"><span class="tag r${s}">${s}★</span></span><span class="val">${p.starCounts[s]}</span></div>`;
   }
   if (p.limitedCount) levelHtml += `<div class="stat-item"><span class="label">其中限定</span><span class="val">${p.limitedCount}</span></div>`;
 
@@ -568,7 +578,7 @@ function renderPoolContent(poolName) {
     rowsHtml += `<tr>
       <td class="td-name ${lvlCls}">${r.item_name || ''}</td>
       <td class="td-type"><span class="tag ${cls}">${r.item_type_name || ''}</span></td>
-      <td class="td-level">${levelLabel(r.level)}</td>
+      <td class="td-level"><span class="tag r${starOf(r.level) || 3}">${levelLabel(r.level)}</span></td>
       <td class="td-time">${r.date || ''}</td>
     </tr>`;
   }
@@ -585,8 +595,8 @@ function renderPoolContent(poolName) {
           <div class="stat-item"><span class="label">限定</span><span class="val">${p.limitedCount}</span></div>
           <div class="stat-item"><span class="label">5★角色</span><span class="val" style="color:var(--sp-gold-bright)">${p.records.filter(r => starOf(r.level) === 5 && (r.item_type_name || '').includes('角色')).length}</span></div>
           <div class="stat-item"><span class="label">5★动机</span><span class="val" style="color:var(--sp-gold-bright)">${p.records.filter(r => starOf(r.level) === 5 && (r.item_type_name || '').includes('动机')).length}</span></div>
-          <div class="stat-item"><span class="label">4★</span><span class="val">${p.starCounts[4] || 0}</span></div>
-          <div class="stat-item"><span class="label">3★</span><span class="val">${p.starCounts[3] || 0}</span></div>
+          <div class="stat-item"><span class="label">4★</span><span class="val" style="color:var(--sp-purple-bright)">${p.starCounts[4] || 0}</span></div>
+          <div class="stat-item"><span class="label">3★</span><span class="val" style="color:var(--sp-silver-dim)">${p.starCounts[3] || 0}</span></div>
         </div>
         <h3 style="margin-top:18px">物品类型分布</h3>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${typeHtml || '<div class="empty-state" style="padding:10px">无类型数据</div>'}</div>
