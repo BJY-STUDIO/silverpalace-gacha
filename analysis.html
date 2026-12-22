@@ -223,6 +223,28 @@ a { color: var(--sp-silver); text-decoration: none; }
 .records-details[open] summary::before { transform: rotate(90deg); }
 .records-details summary h3 { display: inline; margin: 0; padding: 0; border: none; }
 .records-details .ftable { margin-top: 12px; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 768px) {
+  .container { padding: 0 16px; }
+  .header { padding: 14px 0; }
+  .header h1 svg { width: 96px; height: auto; }
+  .header .meta { font-size: 11px; }
+  .header-actions { gap: 8px; }
+  .btn-back { padding: 6px 10px; font-size: 12px; }
+  .overview { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0; }
+  .stat-card { padding: 12px 10px; }
+  .stat-card .value { font-size: 24px; }
+  .stat-card .sub { font-size: 11px; }
+  .pool-tab { padding: 10px 12px; font-size: 13px; }
+  .fcard { padding: 14px 12px; }
+  .stat-item { padding: 6px 8px; font-size: 12px; }
+  .ftable { min-width: 520px; }
+  .ftable tbody td, .ftable thead th { padding: 6px 8px; }
+  .dist-labels { font-size: 9px; }
+  .cycle-chip { font-size: 11px; padding: 2px 8px; }
+  .toast-container { right: 16px; width: min(300px, calc(100vw - 32px)); }
+}
 .pity-bar { display: flex; height: 8px; border-radius: 2px; overflow: hidden; position: relative; background: var(--sp-bg-input); border: 1px solid var(--sp-border); }
 .pity-bar .seg-base { background: var(--sp-mist-dim); }
 .pity-bar .seg-ramp { background: var(--sp-gold-dim); }
@@ -569,10 +591,10 @@ function renderPoolContent(poolName) {
     <hr class="sp-divider">
     <details class="fcard records-details">
       <summary><h3>抽卡记录（共 ${total} 条 · 5★ ${p.starCounts[5] || 0}）</h3></summary>
-      <table class="ftable">
+      <div class="table-scroll"><table class="ftable">
         <thead><tr><th>物品名称</th><th>类型</th><th>星级</th><th>时间</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
-      </table>
+      </table></div>
     </details>
   `;
 }

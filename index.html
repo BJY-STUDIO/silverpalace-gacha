@@ -305,6 +305,40 @@ body::before {
 .footer-links a { color: var(--sp-text-dim); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .footer-links a:hover { color: var(--sp-silver); }
 
+/* Mobile refinements */
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 768px) {
+  .container { padding: 0 16px; }
+  .header { padding: 14px 0; }
+  .header h1 svg { width: 108px; height: auto; }
+  .header .meta { font-size: 11px; }
+  .cards-grid { gap: 14px; margin-top: 18px; }
+  .input-card { padding: 20px 16px; }
+  .input-card__header { margin-bottom: 16px; gap: 10px; }
+  .upload-zone { padding: 26px 14px; }
+  .pool-input-row { padding: 8px 10px; gap: 8px; }
+  .pool-input-row .pool-label { min-width: 56px; font-size: 12px; }
+  .pool-input-row input { font-size: 16px; }
+  .pool-input-row .pool-status { min-width: 40px; font-size: 11px; }
+  .carousel { height: 190px; }
+  .carousel .cap { padding: 36px 14px 10px; }
+  .carousel .cap .t { font-size: 15px; }
+  .carousel .cap .d { font-size: 11px; -webkit-line-clamp: 1; }
+  .carousel .nav { width: 36px; height: 48px; }
+  .carousel .dots button { width: 10px; height: 10px; }
+  .news-tab { padding: 10px 14px; font-size: 13px; }
+  .news-item { gap: 10px; padding: 10px 2px; }
+  .news-item img { width: 72px; height: 40px; }
+  .news-item .ni-title { font-size: 13px; }
+  .news-pager { flex-wrap: wrap; }
+  .article-overlay { padding: 12px; }
+  .article-head { padding: 12px 14px; }
+  .article-head .t { font-size: 16px; }
+  .article-body { height: 70vh; }
+  .toast-container { right: 16px; width: min(300px, calc(100vw - 32px)); }
+  .footer-links { gap: 6px; font-size: 11px; }
+}
+
 /* Footer */
 .site-footer { padding: 24px 0; text-align: center; font-size: 12px; color: var(--sp-text-faint); font-family: var(--sp-serif); }
 </style>
@@ -326,7 +360,7 @@ body::before {
 </div>
 
 <div class="container">
-  <div class="cards-grid" style="grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px;">
+  <div class="cards-grid">
     <!-- Card 1: Upload JSON -->
     <div class="input-card">
       <div class="input-card__header">
@@ -904,7 +938,7 @@ async function openArticle(id) {
     const a = d.data;
     document.getElementById('article-title').textContent = a.title || '';
     document.getElementById('article-meta').textContent = (CAT_LABEL[a.category] || a.category || '') + ' · ' + (a.publish_date || '');
-    frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.8;color:#2a2a3a;margin:0;padding:20px 24px;}img{max-width:100%;height:auto;}h1{font-size:20px;}h2{font-size:17px;}p{margin:0 0 10px;}a{color:#4a5a6a;}</style></head><body>' + a.content + '</body></html>';
+    frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.8;color:#2a2a3a;margin:0;padding:20px 24px;}img{max-width:100%;height:auto;}h1{font-size:20px;}h2{font-size:17px;}p{margin:0 0 10px;}a{color:#4a5a6a;}@media(max-width:600px){body{padding:14px 16px;font-size:13px;}}</style></head><body>' + a.content + '</body></html>';
   } catch (e) {
     document.getElementById('article-title').textContent = '加载失败';
     document.getElementById('article-meta').textContent = e.message;
