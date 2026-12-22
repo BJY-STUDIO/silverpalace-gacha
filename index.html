@@ -605,6 +605,11 @@ function handleHarImport(file) {
             showToast('warning', '自动补全不可用', (md && md.error ? md.error : 'HTTP ' + mr.status) + '；已回退到逐池 token 抓取', 7000);
           }
         } catch (mintErr) { showToast('warning', '自动补全请求失败', mintErr.message + '；已回退到逐池 token 抓取', 6000); }
+      } else {
+        const missing = [];
+        if (!cred.channelToken || !cred.heiToken) missing.push('channel_token/hei_token');
+        if (!cred.roleId || !cred.userId || !cred.worldId || !cred.udid) missing.push('role_id/user_id/world_id/udid');
+        showToast('warning', '无法自动补全其他卡池', 'HAR 缺少账号凭证（' + missing.join('、') + '）。请先开抓包再重启游戏（捕获启动请求），再进记录页导出；或改用含启动过程的 HAR。当前仅抓取已生成 token 的卡池。', 9000);
       }
       const poolIds = Array.from(new Set([...Object.keys(poolTokens), ...Object.keys(captured)]));
       if (!poolIds.length) {
