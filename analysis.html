@@ -216,6 +216,21 @@ a { color: var(--sp-silver); text-decoration: none; }
 /* Empty state */
 .empty-state { text-align: center; color: var(--sp-text-faint); padding: 40px; font-family: var(--sp-serif); }
 
+/* Collapsible records */
+.records-details summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.records-details summary::-webkit-details-marker { display: none; }
+.records-details summary::before { content: '▸'; color: var(--sp-text-faint); transition: transform 0.2s; }
+.records-details[open] summary::before { transform: rotate(90deg); }
+.records-details summary h3 { display: inline; margin: 0; padding: 0; border: none; }
+.records-details .ftable { margin-top: 12px; }
+.pity-bar { display: flex; height: 8px; border-radius: 2px; overflow: hidden; position: relative; background: var(--sp-bg-input); border: 1px solid var(--sp-border); }
+.pity-bar .seg-base { background: var(--sp-mist-dim); }
+.pity-bar .seg-ramp { background: var(--sp-gold-dim); }
+.pity-bar .seg-hard { background: var(--sp-red); }
+.pity-bar .pos { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--sp-silver-bright); }
+.cycle-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; margin: 0 6px 6px 0; border: 1px solid var(--sp-border); border-radius: 2px; font-size: 12px; color: var(--sp-text-dim); background: var(--sp-bg-input); }
+.cycle-chip strong { color: var(--sp-gold-bright); font-family: var(--sp-serif); }
+
 /* Footer */
 .site-footer { padding: 24px 0; text-align: center; font-size: 12px; color: var(--sp-text-faint); font-family: var(--sp-serif); }
 </style>
@@ -340,6 +355,113 @@ function levelCls(lvl) {
   return '';
 }
 
+// ===== Official probability models (per pool) =====
+// Ramp: base until pull rstart-1; from rstart linear +step/pull until rend reaches rmax;
+// hard pity at `hard` guarantees the 5★. step = (rmax-base)/(rend-rstart+1).
+const POOL_MODELS = {
+  '固定剧目': { kind: 'standard', base: 0.8, rstart: 66, rend: 79, rmax: 35.8, hard: 80, comp: 1.8, note: '累计 200 抽后可在「启幕自荐」自选一名固定剧目 5★ 角色（永久生效，仅限一次）' },
+  '固定独白': { kind: 'standard', base: 0.8, rstart: 66, rend: 79, rmax: 35.8, hard: 80, comp: 1.8 },
+  '限时剧目': { kind: 'limited', base: 0.4, baseS: 0.4, rstart: 66, rend: 99, rmax: 30, hard: 100, comp: 1.63, compL: 1.4 },
+  '限时独白': { kind: 'limited', base: 0.4, baseS: 0.4, rstart: 66, rend: 79, rmax: 14.4, hard: 80, comp: 1.75, compL: 1.5 },
+};
+function modelProb(m, n) {
+  if (n >= m.hard) return 100;
+  if (n < m.rstart) return m.base;
+  const step = (m.rmax - m.base) / (m.rend - m.rstart + 1);
+  return Math.min(m.rmax, m.base + (n - m.rstart + 1) * step);
+}
+function modelExpect(m) {
+  let surv = 1, E = 0, cum = 0, median = m.hard;
+  for (let n = 1; n <= m.hard; n++) {
+    const pc = surv * modelProb(m, n) / 100;
+    E += n * pc; cum += pc;
+    if (cum >= 0.5 && median === m.hard) median = n;
+    surv *= (1 - modelProb(m, n) / 100);
+  }
+  return { E, median };
+}
+function pityState(records) {
+  const rs = records.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let counter = 0;
+  const gaps = [];
+  for (const r of rs) {
+    counter++;
+    if (starOf(r.level) === 5) { gaps.push({ n: counter, limited: isLimited(r.level), item: r.item_name, date: r.date }); counter = 0; }
+  }
+  return { counter, gaps };
+}
+function modelCardHtml(name, p) {
+  const m = POOL_MODELS[name];
+  if (!m) return '';
+  const { counter, gaps } = pityState(p.records);
+  const { E, median } = modelExpect(m);
+  const step = (m.rmax - m.base) / (m.rend - m.rstart + 1);
+  // SVG ramp curve
+  const W = 340, H = 150, L = 36, R = 10, T = 12, B = 24;
+  const ymax = Math.max(40, m.rmax + 6);
+  const x = n => L + (n - 1) / (m.hard - 1) * (W - L - R);
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  let pts = '';
+  for (let n = 1; n <= m.hard; n++) pts += x(n).toFixed(1) + ',' + y(modelProb(m, n)).toFixed(1) + ' ';
+  const marks = [m.rstart, m.rend, m.hard].map(n =>
+    `<line x1="${x(n).toFixed(1)}" y1="${T}" x2="${x(n).toFixed(1)}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.25" stroke-dasharray="3 3"/><text x="${x(n).toFixed(1)}" y="${H - 8}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="middle">${n}</text>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="150" role="img" aria-label="概率递增曲线">
+    <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.35"/>
+    <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.35"/>
+    <text x="${L - 4}" y="${y(m.base) + 3}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">${m.base}%</text>
+    <text x="${L - 4}" y="${y(m.rmax) + 3}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">${m.rmax}%</text>
+    ${marks}
+    <polyline points="${pts.trim()}" fill="none" stroke="var(--sp-gold)" stroke-width="2"/>
+    <circle cx="${x(Math.min(counter + 1, m.hard)).toFixed(1)}" cy="${y(modelProb(m, Math.min(counter + 1, m.hard))).toFixed(1)}" r="3.5" fill="var(--sp-silver-bright)"/>
+    <text x="${W - R}" y="${T + 4}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">下一抽概率曲线</text>
+  </svg>`;
+  const w1 = (m.rstart - 1) / m.hard * 100, w2 = (m.rend - m.rstart + 1) / m.hard * 100, w3 = 100 - w1 - w2;
+  const pos = Math.min(counter, m.hard) / m.hard * 100;
+  const toRamp = Math.max(0, m.rstart - counter);
+  const toHard = Math.max(0, m.hard - counter);
+  const avg = gaps.length ? (gaps.reduce((s, g) => s + g.n, 0) / gaps.length) : null;
+  const chips = gaps.length
+    ? gaps.map(g => `<span class="cycle-chip"><strong>${g.n} 抽</strong>${g.item} · ${g.limited ? '限定' : '常驻'}</span>`).join('')
+    : '<span class="cycle-chip">尚未出 5★</span>';
+  const baseRow = m.kind === 'limited' ? `限定 ${m.base}% + 常驻 ${m.baseS}%` : `${m.base}%`;
+  const compRow = m.kind === 'limited' ? `全 5★ ${m.comp}% · 限定 ${m.compL}%` : `${m.comp}%`;
+  const resetRow = m.kind === 'limited' ? `获限定 5★ 后限定基础概率复位 ${m.base}%` : `获 5★ 后基础概率复位 ${m.base}%`;
+  return `
+  <div class="fcard" style="margin-bottom:14px">
+    <h3>概率模型与保底进度 · ${name}</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px">
+      <div>
+        <div class="stats-grid">
+          <div class="stat-item"><span class="label">5★ 基础概率</span><span class="val">${baseRow}</span></div>
+          <div class="stat-item"><span class="label">综合概率(含保底)</span><span class="val">${compRow}</span></div>
+          <div class="stat-item"><span class="label">递增起点</span><span class="val">第 ${m.rstart} 抽起 +${step.toFixed(2)}%/抽</span></div>
+          <div class="stat-item"><span class="label">递增封顶</span><span class="val">第 ${m.rend} 抽 ${m.rmax}%</span></div>
+          <div class="stat-item"><span class="label">硬保底</span><span class="val">${m.hard} 抽必得</span></div>
+          <div class="stat-item"><span class="label">复位规则</span><span class="val" style="font-weight:400;font-size:12px">${resetRow}</span></div>
+        </div>
+        ${m.note ? `<div style="margin-top:8px;font-size:12px;color:var(--sp-gold)">${m.note}</div>` : ''}
+      </div>
+      <div>${svg}</div>
+      <div>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px">
+          <span style="font-family:var(--sp-serif);font-size:30px;font-weight:700;color:var(--sp-silver-bright)">${counter}</span>
+          <span style="font-size:12px;color:var(--sp-text-dim)">当前垫抽 · 距递增 ${toRamp} 抽 · 距硬保底 ${toHard} 抽</span>
+        </div>
+        <div class="pity-bar">
+          <div class="seg-base" style="width:${w1}%"></div>
+          <div class="seg-ramp" style="width:${w2}%"></div>
+          <div class="seg-hard" style="width:${w3}%"></div>
+          <div class="pos" style="left:${pos}%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--sp-text-faint);margin:6px 0 10px">基础区 1-${m.rstart - 1} · 递增区 ${m.rstart}-${m.rend} · 保底 ${m.hard}</div>
+        <div style="font-size:12px;color:var(--sp-text-dim);margin-bottom:6px">历史 5★ 间隔（实测）</div>
+        <div>${chips}</div>
+        <div style="font-size:12px;color:var(--sp-text-dim);margin-top:6px">理论期望 ${E.toFixed(1)} 抽/5★ · 中位 ${median} 抽${avg !== null ? ` · 实测均值 ${avg.toFixed(1)} 抽` : ''}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderOverview() {
   const total = RAW_RECORDS.length;
   const poolCount = allPoolNames.length;
@@ -417,6 +539,7 @@ function renderPoolContent(poolName) {
   }
 
   el.innerHTML = `
+    ${modelCardHtml(poolName, p)}
     <div class="pool-grid">
       <div class="fcard">
         <h3>卡池统计</h3>
@@ -442,13 +565,13 @@ function renderPoolContent(poolName) {
       </div>
     </div>
     <hr class="sp-divider">
-    <div class="fcard">
-      <h3>抽卡记录（共 ${total} 条）</h3>
+    <details class="fcard records-details">
+      <summary><h3>抽卡记录（共 ${total} 条 · 5★ ${p.starCounts[5] || 0}）</h3></summary>
       <table class="ftable">
         <thead><tr><th>物品名称</th><th>类型</th><th>星级</th><th>时间</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
-    </div>
+    </details>
   `;
 }
 
