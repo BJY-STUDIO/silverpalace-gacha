@@ -391,8 +391,10 @@ const POOL_MODELS = {
 function modelProb(m, n) {
   if (n >= m.hard) return 100;
   if (n < m.rstart) return m.base;
-  const step = (m.rmax - m.base) / (m.rend - m.rstart + 1);
-  return Math.min(m.rmax, m.base + (n - m.rstart + 1) * step);
+  // Convex (quadratic) ramp: increment grows per pull. Fitted against the
+  // published comprehensive rates (1.4%/1.5%/1.8%); linear ramp rejected.
+  const t = (n - (m.rstart - 1)) / (m.rend - (m.rstart - 1));
+  return Math.min(m.rmax, m.base + (m.rmax - m.base) * t * t);
 }
 function modelExpect(m) {
   let surv = 1, E = 0, cum = 0, median = m.hard;
@@ -405,7 +407,11 @@ function modelExpect(m) {
   return { E, median };
 }
 function pityState(records) {
-  const rs = records.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  // records are newest-first (API page order). Within a same-second 10-pull
+  // batch the API also lists newest-first, so reversing yields true pull order.
+  // Validated against the 10-pull 4★ guarantee: reverse order keeps max
+  // sub-4★ run <= 9; date-sorting violates it (runs of 11/14).
+  const rs = records.slice().reverse();
   let counter = 0;
   const gaps = [];
   for (const r of rs) {
@@ -419,7 +425,8 @@ function modelCardHtml(name, p) {
   if (!m) return '';
   const { counter, gaps } = pityState(p.records);
   const { E, median } = modelExpect(m);
-  const step = (m.rmax - m.base) / (m.rend - m.rstart + 1);
+  const stepFirst = modelProb(m, m.rstart + 1) - modelProb(m, m.rstart);
+  const stepLast = modelProb(m, m.rend) - modelProb(m, m.rend - 1);
   // SVG ramp curve
   const W = 340, H = 150, L = 36, R = 10, T = 12, B = 24;
   const ymax = Math.max(40, m.rmax + 6);
@@ -460,7 +467,8 @@ function modelCardHtml(name, p) {
         <div class="stats-grid model-params">
           <div class="stat-item"><span class="label">5★ 基础概率</span><span class="val">${baseRow}</span></div>
           <div class="stat-item"><span class="label">综合概率(含保底)</span><span class="val">${compRow}</span></div>
-          <div class="stat-item"><span class="label">递增起点</span><span class="val">第 ${m.rstart} 抽起 +${step.toFixed(2)}%/抽</span></div>
+          <div class="stat-item"><span class="label">递增起点</span><span class="val">第 ${m.rstart} 抽起 · 二次曲线</span></div>
+          <div class="stat-item"><span class="label">步长变化</span><span class="val">+${stepFirst.toFixed(2)}% → +${stepLast.toFixed(2)}%/抽</span></div>
           <div class="stat-item"><span class="label">递增封顶</span><span class="val">第 ${m.rend} 抽 ${m.rmax}%</span></div>
           <div class="stat-item"><span class="label">硬保底</span><span class="val">${m.hard} 抽必得</span></div>
           <div class="stat-item"><span class="label">复位规则</span><span class="val" style="font-weight:400;font-size:12px">${resetRow}</span></div>
@@ -483,6 +491,7 @@ function modelCardHtml(name, p) {
         <div style="font-size:12px;color:var(--sp-text-dim);margin-bottom:6px">历史 5★ 间隔（实测）</div>
         <div>${chips}</div>
         <div style="font-size:12px;color:var(--sp-text-dim);margin-top:6px">理论期望 ${E.toFixed(1)} 抽/5★ · 中位 ${median} 抽${avg !== null ? ` · 实测均值 ${avg.toFixed(1)} 抽` : ''}</div>
+        <div style="font-size:11px;color:var(--sp-text-faint);margin-top:6px">曲线为二次拟合（与公示限定综合概率互验）；垫抽按接口真实时序统计（同秒批次内反序）。</div>
       </div>
     </div>
   </div>`;
