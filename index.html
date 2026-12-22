@@ -600,8 +600,11 @@ function handleHarImport(file) {
               setTimeout(() => window.location.href = 'analysis.html', 800);
               return;
             }
+            showToast('warning', '自动补全未取到记录', '已回退到逐池 token 抓取', 5000);
+          } else {
+            showToast('warning', '自动补全不可用', (md && md.error ? md.error : 'HTTP ' + mr.status) + '；已回退到逐池 token 抓取', 7000);
           }
-        } catch (mintErr) { /* fall through to per-pool token logic */ }
+        } catch (mintErr) { showToast('warning', '自动补全请求失败', mintErr.message + '；已回退到逐池 token 抓取', 6000); }
       }
       const poolIds = Array.from(new Set([...Object.keys(poolTokens), ...Object.keys(captured)]));
       if (!poolIds.length) {
