@@ -231,7 +231,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .header h1 svg { width: 96px; height: auto; }
   .header .meta { font-size: 11px; }
   .header-actions { gap: 8px; }
-  .btn-back { padding: 6px 10px; font-size: 12px; }
+  .btn-back { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
   .overview { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0; }
   .stat-card { padding: 12px 10px; }
   .stat-card .value { font-size: 24px; }
@@ -239,6 +239,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .pool-tab { padding: 10px 12px; font-size: 13px; }
   .fcard { padding: 14px 12px; }
   .stat-item { padding: 6px 8px; font-size: 12px; }
+  .model-params { grid-template-columns: 1fr; }
   .ftable { min-width: 520px; }
   .ftable tbody td, .ftable thead th { padding: 6px 8px; }
   .dist-labels { font-size: 9px; }
@@ -455,7 +456,7 @@ function modelCardHtml(name, p) {
     <h3>概率模型与保底进度 · ${name}</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px">
       <div>
-        <div class="stats-grid">
+        <div class="stats-grid model-params">
           <div class="stat-item"><span class="label">5★ 基础概率</span><span class="val">${baseRow}</span></div>
           <div class="stat-item"><span class="label">综合概率(含保底)</span><span class="val">${compRow}</span></div>
           <div class="stat-item"><span class="label">递增起点</span><span class="val">第 ${m.rstart} 抽起 +${step.toFixed(2)}%/抽</span></div>
