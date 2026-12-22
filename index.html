@@ -823,11 +823,25 @@ let carouselTimer = null, carouselIdx = 0, carouselItems = [];
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+async function fetchJsonRetry(url) {
+  let attempt = 0;
+  const tryOnce = () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    return fetch(url, { signal: ctrl.signal })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .finally(() => clearTimeout(timer));
+  };
+  const retry = (err) => {
+    attempt++;
+    if (attempt >= 3) throw err;
+    return new Promise(r => setTimeout(r, 600 * attempt)).then(tryOnce).catch(retry);
+  };
+  return tryOnce().catch(retry);
+}
 async function fetchNewsPage(type, page, size) {
   const url = NEWS_API + (type ? '&type=' + type : '') + '&page=' + page + '&size=' + size;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const d = await r.json();
+  const d = await fetchJsonRetry(url);
   if (d.code !== 0) throw new Error(d.desc || '接口错误');
   const data = d.data || {};
   return { list: data.list || [], totalPages: Number(data.total_page) || 1, page: Number(data.current_page) || page };
@@ -932,9 +946,7 @@ async function openArticle(id) {
   const frame = document.getElementById('article-frame');
   frame.srcdoc = '';
   try {
-    const r = await fetch('/news/news_detail?id=' + encodeURIComponent(id));
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
+    const d = await fetchJsonRetry('/news/news_detail?id=' + encodeURIComponent(id));
     if (d.code !== 0 || !d.data || !d.data.content) throw new Error(d.desc || '无文章内容');
     const a = d.data;
     document.getElementById('article-title').textContent = a.title || '';
