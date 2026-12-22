@@ -516,7 +516,7 @@ function dismissToast(el) {
 }
 
 // ===== HAR import =====
-const POOL_IDS_BY_NAME = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001' };
+const POOL_IDS_BY_NAME = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001', '首演剧目': '4001' };
 
 function normalizeRecord(r) {
   return {
@@ -672,7 +672,7 @@ function handleFile(file) {
 }
 
 // ===== Multi-pool input =====
-const POOL_LABELS = { '1001': '固定剧目', '1002': '固定独白', '2001': '限时剧目', '3001': '限时独白' };
+const POOL_LABELS = { '1001': '固定剧目', '1002': '固定独白', '2001': '限时剧目', '3001': '限时独白', '4001': '首演剧目' };
 let poolRows = [];
 
 function addPoolRow() {

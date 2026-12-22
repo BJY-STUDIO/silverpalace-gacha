@@ -42,19 +42,68 @@
               → 返回 JSON：该 pool_id 对应的抽卡记录（每页 5 条）
 ```
 
-- **pool_id → 卡池映射**：`1001`=固定剧目、`1002`=固定独白、`2001`=限时剧目、`3001`=限时独白
+- **pool_id → 卡池映射**：`1001`=固定剧目、`1002`=固定独白、`2001`=限时剧目、`3001`=限时独白、`4001`=首演剧目（新手池，抽满 50 抽后入口关闭，服务端记录仍保留 6 个月，可用 `tools/fetch_cn.ps1` 补抓）
 - **每个 pool_id 的 token 相互独立**，token 绑定了池范围
 - **分页**：`next_cursor` 为空时结束，用 cursor 翻页
 - **level 语义**（经真实记录与公开攻略校验）：`0`=3★动机、`1`=4★（限定池中为 UP）、`2`=4★（限定池中为非 UP）、`3`=5★常驻、`4`=5★限定；星级映射 `0→3★、1/2→4★、3/4→5★`。同一物品跨池 level 可能不同（如法索/尔阁在固定池为 1、限时池为 2），仅为 UP 标记差异，星级不变（法索公开确认为四星）；限定由 `level=4` 判定，角色/动机由 `item_type_name` 判定
 
-> 由于 `sign` 由游戏客户端内嵌密钥生成（ECIES），本项目不构造 redirect URL，仅从抓包中提取 token 后请求 `get_list`。
+> 原说明"sign 由客户端内嵌密钥生成（ECIES），本项目不构造 redirect URL"已更新：经抓包分析，authorize 与 redirect 的加密/签名机制可在外部复现，因此可免开游戏抓取全部卡池（含已关闭的 4001）。**下文仅阐述原理，不公开任何公钥/签名密钥常量，也不包含任何个人账号信息**；运行所需常量请自行从抓包分析获取。
+
+## 抓包与外部抓取原理（含已关闭首演剧目 4001）
+
+> 仅供学习。仅请求**本人账号**记录，数据全部留在本地。
+
+### 鉴权链路（三步）
+
+```
+1. passport/authorize  → 一次性 ticket（与卡池无关）
+2. /gacha/redirect     → 池专属 GACHA_ACCESS_TOKEN
+3. /gacha/get_list     → 该池抽卡记录（cursor 翻页）
+```
+
+**第一步 authorize（换 ticket）**
+- 客户端生成临时 P-256 密钥对，与 SDK 服务器的静态公钥做 ECDH 协商，再 SHA256 派生对称密钥；
+- 请求体是 AES-256-GCM 加密的 JSON，仅含 `channelToken / heiToken / udid / channelName` 四个字段（无 pool_id/role_id/timestamp），密文格式 `nonce(12)‖密文‖tag(16)`，整体 base64 后发送，配 `lys-request-base64encoded: true`、`Lys-Client-Pub`（客户端公钥）等头；
+- 响应用同一对称密钥解密，得到一次性 ticket。每池 redirect 前各申请一张即可。
+
+**第二步 redirect（换池 token）**
+- 12 个参数（inapp/lang/packtype/pool_id/region/role_id/ticket/timeoffset/timestamp/udid/user_id/world_id）按键名字典序以 `k=urlEncode(v)` 用 `&` 拼接，尾接签名密钥后取 MD5 得 `sign`；
+- GET `/gacha/redirect?...&sign=...`，返回 HTML 内嵌 `window.GACHA_ACCESS_TOKEN`。sign 覆盖 pool_id，故改池必须重算签名。
+
+**第三步 get_list（取记录）**
+- `Authorization: Bearer <token>`，`?page=N&cursor=...&t=毫秒`；`next_cursor` 为空即止，每页 5 条。token 绑定池范围，只返回该池记录。
+
+### 凭证来源（免装 PC 客户端）
+
+- **iOS HAR 抓包**：`queryversionres` / `server_info` 的 URL 明文携带 `channel_token`、`hei_token`；`gacha/redirect` URL 携带 `role_id / user_id / world_id / udid`。实测凭证可维持数天有效。
+- **PC 客户端**：HeSDK 登录缓存经 Windows DPAPI 保护，解密后得同组凭证（参考社区工具的直连方案）。
+
+### 4001 首演剧目
+
+与其他池完全同流程，无特殊接口；抽满 50 抽后游戏内入口关闭，但服务端记录保留 6 个月，可正常补抓。
+
+### 补抓脚本 `tools/fetch_cn.ps1`
+
+国服 iOS HAR 版抓取脚本（Windows PowerShell 5.1+，CNG 加密）。自动从 HAR 提取凭证，抓取全 5 池，输出可直接上传本工具的 JSON + 各池 token/redirect URL。
+
+**脚本不内置任何密钥**：SDK 服务器公钥与签名密钥须以 `-SdkServerPub` / `-GachaSecret` 参数（或环境变量 `SPT_SDK_PUB` / `SPT_GACHA_SECRET`）自行传入，常量请从本人抓包分析获取，本项目不分发。
+
+```powershell
+.\tools\fetch_cn.ps1 -HarFile "D:\path\Stream.har" -OutFile ".\gacha_export.json" `
+    -SdkServerPub "<自行分析获取>" -GachaSecret "<自行分析获取>"
+# 可选：-Pools "4001" 只抓首演；-DelayMs 调整节流
+```
+
+凭证过期时（authorize 报错）：开抓包工具启动一次游戏，抓任意含 `channel_token`/`hei_token` 的请求即可，无需进抽卡页。
 
 ## 目录结构
 
 ```
 .
 ├── index.html        # 导入页：HAR 导入 / Token 输入 / 自动翻页抓取
-├── analysis.html     # 分析页：分池统计 / 记录表 / JSON 导出
+├── analysis.html     # 分析页：分池统计 / 记录表 / JSON 导出 / 概率模型
+├── tools/
+│   └── fetch_cn.ps1  # 国服 iOS HAR 版抓取脚本（含已关闭 4001；密钥需自行传入）
 ├── _worker.js       # Cloudflare Pages Worker：代理 /api/* 到游戏接口并加 CORS 头
 ├── README.md        # 本文档
 └── .gitignore       # 白名单式忽略：HAR/TXT 等抓包与笔记文件不入库

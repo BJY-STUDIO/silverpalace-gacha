@@ -397,6 +397,7 @@ const POOL_MODELS = {
   '固定独白': { kind: 'standard', base: 0.8, rstart: 66, rend: 79, rmax: 35.8, hard: 80, comp: 1.8 },
   '限时剧目': { kind: 'limited', base: 0.4, baseS: 0.4, rstart: 66, rend: 99, rmax: 30, hard: 100, comp: 1.63, compL: 1.4 },
   '限时独白': { kind: 'limited', base: 0.4, baseS: 0.4, rstart: 66, rend: 79, rmax: 14.4, hard: 80, comp: 1.75, compL: 1.5 },
+  '首演剧目': { kind: 'premiere', hard: 50, note: '新手角色池：第 50 抽必得 5★，每 10 抽保底 4★+；累计 50 抽后本池永久关闭。基础/综合概率未官方公示，故不作曲线拟合，仅展示已公示规则。' },
 };
 function modelProb(m, n) {
   if (n >= m.hard) return 100;
@@ -430,9 +431,45 @@ function pityState(records) {
   }
   return { counter, gaps };
 }
+function premiereCardHtml(name, p, m) {
+  const { counter, gaps } = pityState(p.records);
+  const avg = gaps.length ? (gaps.reduce((s, g) => s + g.n, 0) / gaps.length) : null;
+  const chips = gaps.length
+    ? gaps.map(g => `<span class="cycle-chip"><strong>${g.n} 抽</strong>${g.item}</span>`).join('')
+    : '<span class="cycle-chip">尚未出 5★</span>';
+  return `
+  <div class="fcard" style="margin-bottom:14px">
+    <h3>保底进度 · ${name}</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px">
+      <div>
+        <div class="stats-grid model-params">
+          <div class="stat-item"><span class="label">5★ 硬保底</span><span class="val">${m.hard} 抽必得</span></div>
+          <div class="stat-item"><span class="label">4★ 阶梯保底</span><span class="val">每 10 抽 4★+</span></div>
+          <div class="stat-item"><span class="label">当前垫抽</span><span class="val">${counter} 抽</span></div>
+        </div>
+        ${m.note ? `<div style="margin-top:8px;font-size:12px;color:var(--sp-gold)">${m.note}</div>` : ''}
+      </div>
+      <div>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px">
+          <span style="font-family:var(--sp-serif);font-size:30px;font-weight:700;color:var(--sp-silver-bright)">${Math.min(counter, m.hard)}</span>
+          <span style="font-size:12px;color:var(--sp-text-dim)">当前垫抽 · 上限 ${m.hard} 抽（抽满后本池永久关闭）</span>
+        </div>
+        <div class="pity-bar">
+          <div class="seg-hard" style="width:100%"></div>
+          <div class="pos" style="left:${Math.min(counter, m.hard) / m.hard * 100}%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--sp-text-faint);margin:6px 0 10px">每 10 抽保底 4★+ · 第 ${m.hard} 抽必得 5★</div>
+        <div style="font-size:12px;color:var(--sp-text-dim);margin-bottom:6px">历史 5★ 间隔（实测）</div>
+        <div>${chips}</div>
+        ${avg !== null ? `<div style="font-size:12px;color:var(--sp-text-dim);margin-top:6px">实测均值 ${avg.toFixed(1)} 抽/5★</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
 function modelCardHtml(name, p) {
   const m = POOL_MODELS[name];
   if (!m) return '';
+  if (m.kind === 'premiere') return premiereCardHtml(name, p, m);
   const { counter, gaps } = pityState(p.records);
   const { E, median } = modelExpect(m);
   const stepFirst = modelProb(m, m.rstart + 1) - modelProb(m, m.rstart);
@@ -640,7 +677,7 @@ function renderAll() {
 function exportJson() {
   if (!RAW_RECORDS.length) { showToast('warning', '暂无数据', '没有可导出的记录', 5000); return; }
   // Map pool_type_name → pool_id
-  const poolIdMap = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001' };
+  const poolIdMap = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001', '首演剧目': '4001' };
   // Group records by pool_id
   const grouped = {};
   for (const r of RAW_RECORDS) {
