@@ -255,6 +255,43 @@ body::before {
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes toast-out { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-4px); } }
 
+/* News section */
+.news-section { margin-top: 28px; }
+.news-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.news-head a { font-size: 12px; color: var(--sp-text-dim); text-decoration: none; }
+.news-head a:hover { color: var(--sp-silver); }
+.carousel { position: relative; border: 1px solid var(--sp-border); border-radius: 4px; overflow: hidden; background: var(--sp-bg-card); height: 320px; }
+@media (max-width: 768px) { .carousel { height: 200px; } }
+.carousel .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+.carousel .slide.active { opacity: 1; pointer-events: all; }
+.carousel .slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.carousel .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 20px 14px; background: linear-gradient(transparent, rgba(0,0,0,0.78)); color: #fff; }
+.carousel .cap .t { font-family: var(--sp-serif); font-size: 18px; font-weight: 700; }
+.carousel .cap .d { font-size: 12px; opacity: 0.85; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.carousel .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 32px; height: 44px; border: none; cursor: pointer; background: rgba(0,0,0,0.35); color: #fff; font-size: 20px; line-height: 1; }
+.carousel .nav:hover { background: rgba(0,0,0,0.6); }
+.carousel .nav.prev { left: 0; border-radius: 0 2px 2px 0; }
+.carousel .nav.next { right: 0; border-radius: 2px 0 0 2px; }
+.carousel .dots { position: absolute; right: 14px; top: 12px; display: flex; gap: 6px; }
+.carousel .dots button { width: 8px; height: 8px; border-radius: 50%; border: none; background: rgba(255,255,255,0.45); cursor: pointer; padding: 0; }
+.carousel .dots button.active { background: #fff; }
+.news-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--sp-border); overflow-x: auto; }
+.news-tab { padding: 10px 18px; background: none; border: none; cursor: pointer; font-family: var(--sp-serif); font-size: 14px; font-weight: 600; color: var(--sp-text-dim); position: relative; white-space: nowrap; }
+.news-tab:hover { color: var(--sp-silver); }
+.news-tab.active { color: var(--sp-silver-bright); }
+.news-tab.active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--sp-silver); }
+.news-list { display: flex; flex-direction: column; }
+.news-item { display: flex; gap: 14px; padding: 12px 6px; border-bottom: 1px solid var(--sp-border); align-items: flex-start; }
+.news-item img { width: 96px; height: 54px; object-fit: cover; border-radius: 2px; flex-shrink: 0; border: 1px solid var(--sp-border); background: var(--sp-bg-input); }
+.news-item .ni-title { font-size: 14px; font-weight: 600; color: var(--sp-text); }
+.news-item .ni-desc { font-size: 12px; color: var(--sp-text-dim); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.news-item .ni-meta { font-size: 11px; color: var(--sp-text-faint); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+.news-cat { padding: 1px 6px; border: 1px solid var(--sp-border); border-radius: 2px; }
+.news-section .empty-state { padding: 30px; text-align: center; color: var(--sp-text-faint); font-family: var(--sp-serif); }
+.footer-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.footer-links a { color: var(--sp-text-dim); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.footer-links a:hover { color: var(--sp-silver); }
+
 /* Footer */
 .site-footer { padding: 24px 0; text-align: center; font-size: 12px; color: var(--sp-text-faint); font-family: var(--sp-serif); }
 </style>
@@ -347,6 +384,30 @@ body::before {
           <span>抓取记录</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <div class="news-section">
+    <div class="news-head">
+      <div class="f2-infolabel" style="margin-bottom:0">官方新闻</div>
+      <a href="https://silverpalace.elementagames.com/zh-cn/" target="_blank" rel="noopener">官网 ↗</a>
+    </div>
+    <div class="carousel" id="carousel"><div class="empty-state">轮播加载中…</div></div>
+    <div class="news-tabs" id="news-tabs"></div>
+    <div class="news-list" id="news-list"><div class="empty-state">加载中…</div></div>
+  </div>
+
+  <div class="site-footer">
+    <div>数据来源：游戏内抽卡记录 · The Silver Palace Gacha Records</div>
+    <div class="footer-links">
+      <a href="https://github.com/BJY-STUDIO" target="_blank" rel="noopener" aria-label="GitHub BJY-STUDIO">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        BJY-STUDIO
+      </a>
+      <span style="color:var(--sp-text-faint)">·</span>
+      <a href="https://github.com/BJY-STUDIO/silverpalace-gacha" target="_blank" rel="noopener">silverpalace-gacha</a>
+      <span style="color:var(--sp-text-faint)">·</span>
+      <span>仅供交流学习使用</span>
     </div>
   </div>
 </div>
@@ -684,6 +745,100 @@ function toggleInfoPopover(btn) {
 }
 
 addPoolRow(); addPoolRow();
+
+// ===== Official news =====
+const NEWS_API = '/news/news_list?lang=zh-cn';
+const NEWS_TABS = [
+  { key: '', label: '最新' },
+  { key: 'news', label: '新闻' },
+  { key: 'announcements', label: '公告' },
+  { key: 'events', label: '活动' },
+];
+const CAT_LABEL = { news: '新闻', announcements: '公告', events: '活动' };
+const newsCache = {};
+let carouselTimer = null, carouselIdx = 0, carouselItems = [];
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+async function fetchNews(type, size) {
+  const url = NEWS_API + (type ? '&type=' + type : '') + '&page=1&size=' + size;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  if (d.code !== 0) throw new Error(d.desc || '接口错误');
+  return (d.data && d.data.list) || [];
+}
+function renderCarousel(items) {
+  carouselItems = items; carouselIdx = 0;
+  const el = document.getElementById('carousel');
+  if (!items.length) { el.innerHTML = '<div class="empty-state">暂无轮播内容</div>'; return; }
+  el.innerHTML = items.map((it, i) => `
+    <div class="slide ${i === 0 ? 'active' : ''}">
+      <img src="${esc(it.banner_img || it.cover)}" alt="${esc(it.title)}" loading="${i === 0 ? 'eager' : 'lazy'}">
+      <div class="cap"><div class="t">${esc(it.title)}</div><div class="d">${esc(it.desc)}</div></div>
+    </div>`).join('') +
+    `<button class="nav prev" onclick="stepCarousel(-1)" aria-label="上一条">‹</button>
+     <button class="nav next" onclick="stepCarousel(1)" aria-label="下一条">›</button>
+     <div class="dots">${items.map((_, i) => `<button class="${i === 0 ? 'active' : ''}" onclick="gotoCarousel(${i})" aria-label="第 ${i + 1} 张"></button>`).join('')}</div>`;
+  const start = () => { clearInterval(carouselTimer); carouselTimer = setInterval(() => stepCarousel(1), 5000); };
+  el.onmouseenter = () => clearInterval(carouselTimer);
+  el.onmouseleave = start;
+  start();
+}
+function stepCarousel(d) {
+  if (!carouselItems.length) return;
+  gotoCarousel((carouselIdx + d + carouselItems.length) % carouselItems.length);
+}
+function gotoCarousel(i) {
+  carouselIdx = i;
+  const el = document.getElementById('carousel');
+  el.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('active', k === i));
+  el.querySelectorAll('.dots button').forEach((b, k) => b.classList.toggle('active', k === i));
+}
+function renderNewsTabs(active) {
+  document.getElementById('news-tabs').innerHTML = NEWS_TABS.map(t =>
+    `<button class="news-tab ${t.key === active ? 'active' : ''}" onclick="switchNewsTab('${t.key}')">${t.label}</button>`).join('');
+}
+function renderNewsList(items) {
+  const list = document.getElementById('news-list');
+  if (!items.length) { list.innerHTML = '<div class="empty-state">该栏目暂无新闻</div>'; return; }
+  list.innerHTML = items.map(it => `
+    <div class="news-item">
+      <img src="${esc(it.cover)}" alt="" loading="lazy">
+      <div style="min-width:0;flex:1">
+        <div class="ni-title">${esc(it.title)}</div>
+        <div class="ni-desc">${esc(it.desc)}</div>
+        <div class="ni-meta"><span class="news-cat">${CAT_LABEL[it.category] || esc(it.category)}</span><span>${esc(it.publish_date)}</span>${it.tag ? '<span>' + esc(it.tag) + '</span>' : ''}</div>
+      </div>
+    </div>`).join('');
+}
+async function switchNewsTab(key) {
+  renderNewsTabs(key);
+  const list = document.getElementById('news-list');
+  if (newsCache[key]) { renderNewsList(newsCache[key]); return; }
+  list.innerHTML = '<div class="empty-state">加载中…</div>';
+  try {
+    const items = await fetchNews(key, 6);
+    newsCache[key] = items;
+    renderNewsList(items);
+  } catch (e) {
+    list.innerHTML = '<div class="empty-state">新闻加载失败: ' + esc(e.message) + '</div>';
+  }
+}
+async function initNews() {
+  renderNewsTabs('');
+  try {
+    const [banner, latest] = await Promise.all([fetchNews('', 5), fetchNews('', 6)]);
+    renderCarousel(banner);
+    newsCache[''] = latest;
+    renderNewsList(latest);
+  } catch (e) {
+    document.getElementById('carousel').innerHTML = '<div class="empty-state">轮播加载失败: ' + esc(e.message) + '</div>';
+    document.getElementById('news-list').innerHTML = '<div class="empty-state">新闻加载失败: ' + esc(e.message) + '</div>';
+  }
+}
+initNews();
 </script>
 </body>
 </html>

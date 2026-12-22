@@ -1,42 +1,46 @@
-// Cloudflare Pages Worker: proxy gacha API with CORS headers
+// Cloudflare Pages Worker: proxy gacha API and official news with CORS headers
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+};
+
+async function proxy(request, target) {
+  const newRequest = new Request(target, {
+    headers: {
+      ...Object.fromEntries(request.headers.entries()),
+      'Host': new URL(target).host,
+    },
+  });
+  const response = await fetch(newRequest);
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
-    // Proxy /api/* to the gacha API
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) {
-      const apiPath = url.pathname.replace('/api', '');
-      const search = url.search;
-      const target = 'https://pd-release-cn-gacha.happyelement.com.cn' + apiPath + search;
-
-      const newRequest = new Request(target, {
-        headers: {
-          ...Object.fromEntries(request.headers.entries()),
-          'Host': 'pd-release-cn-gacha.happyelement.com.cn',
-        },
-      });
-
-      const response = await fetch(newRequest);
-      const headers = new Headers(response.headers);
-      headers.set('Access-Control-Allow-Origin', '*');
-      headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
-      headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      });
-    }
 
     // Handle OPTIONS preflight
     if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, OPTIONS',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        },
-      });
+      return new Response(null, { headers: CORS });
+    }
+
+    // Proxy /api/* to the gacha API
+    if (url.pathname.startsWith('/api/')) {
+      const apiPath = url.pathname.replace('/api', '');
+      return proxy(request, 'https://pd-release-cn-gacha.happyelement.com.cn' + apiPath + url.search);
+    }
+
+    // Proxy /news/* to the official news API
+    if (url.pathname.startsWith('/news/')) {
+      const newsPath = url.pathname.slice('/news/'.length);
+      return proxy(request, 'https://silverpalace.elementagames.com/server/index.php/home/' + newsPath + url.search);
     }
 
     // Serve static assets via the Pages ASSETS binding.
