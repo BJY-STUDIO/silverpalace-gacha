@@ -288,6 +288,19 @@ body::before {
 .news-item .ni-meta { font-size: 11px; color: var(--sp-text-faint); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
 .news-cat { padding: 1px 6px; border: 1px solid var(--sp-border); border-radius: 2px; }
 .news-section .empty-state { padding: 30px; text-align: center; color: var(--sp-text-faint); font-family: var(--sp-serif); }
+.news-item { cursor: pointer; }
+.news-item:hover { background: var(--sp-bg-card-hover); }
+.news-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 6px; font-size: 12px; color: var(--sp-text-dim); }
+.article-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 24px; }
+.article-overlay.open { display: flex; }
+.article-panel { background: var(--sp-bg-card); border: 1px solid var(--sp-border-hover); border-radius: 4px; max-width: 860px; width: 100%; display: flex; flex-direction: column; box-shadow: var(--sp-shadow); }
+.article-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--sp-border); }
+.article-head .t { font-family: var(--sp-serif); font-size: 18px; font-weight: 700; color: var(--sp-silver-bright); }
+.article-meta { font-size: 12px; color: var(--sp-text-dim); margin-top: 4px; }
+.article-close { background: none; border: 1px solid var(--sp-border); color: var(--sp-text-dim); width: 32px; height: 32px; border-radius: 2px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+.article-close:hover { color: var(--sp-text); border-color: var(--sp-silver-dim); }
+.article-body { height: 65vh; }
+.article-body iframe { width: 100%; height: 100%; border: none; display: block; background: #fff; }
 .footer-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .footer-links a { color: var(--sp-text-dim); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .footer-links a:hover { color: var(--sp-silver); }
@@ -409,6 +422,19 @@ body::before {
       <span style="color:var(--sp-text-faint)">·</span>
       <span>仅供交流学习使用</span>
     </div>
+  </div>
+</div>
+
+<div class="article-overlay" id="article-overlay" onclick="if(event.target===this)closeArticle()">
+  <div class="article-panel">
+    <div class="article-head">
+      <div style="min-width:0">
+        <div class="t" id="article-title"></div>
+        <div class="article-meta" id="article-meta"></div>
+      </div>
+      <button class="article-close" onclick="closeArticle()" aria-label="关闭文章" title="关闭">✕</button>
+    </div>
+    <div class="article-body"><iframe id="article-frame" sandbox="" title="文章内容"></iframe></div>
   </div>
 </div>
 
@@ -756,25 +782,27 @@ const NEWS_TABS = [
 ];
 const CAT_LABEL = { news: '新闻', announcements: '公告', events: '活动' };
 const newsCache = {};
+let currentNewsTab = '';
 let carouselTimer = null, carouselIdx = 0, carouselItems = [];
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-async function fetchNews(type, size) {
-  const url = NEWS_API + (type ? '&type=' + type : '') + '&page=1&size=' + size;
+async function fetchNewsPage(type, page, size) {
+  const url = NEWS_API + (type ? '&type=' + type : '') + '&page=' + page + '&size=' + size;
   const r = await fetch(url);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const d = await r.json();
   if (d.code !== 0) throw new Error(d.desc || '接口错误');
-  return (d.data && d.data.list) || [];
+  const data = d.data || {};
+  return { list: data.list || [], totalPages: Number(data.total_page) || 1, page: Number(data.current_page) || page };
 }
 function renderCarousel(items) {
   carouselItems = items; carouselIdx = 0;
   const el = document.getElementById('carousel');
   if (!items.length) { el.innerHTML = '<div class="empty-state">暂无轮播内容</div>'; return; }
   el.innerHTML = items.map((it, i) => `
-    <div class="slide ${i === 0 ? 'active' : ''}">
+    <div class="slide ${i === 0 ? 'active' : ''}" onclick="openArticle('${esc(it.id)}')">
       <img src="${esc(it.banner_img || it.cover)}" alt="${esc(it.title)}" loading="${i === 0 ? 'eager' : 'lazy'}">
       <div class="cap"><div class="t">${esc(it.title)}</div><div class="d">${esc(it.desc)}</div></div>
     </div>`).join('') +
@@ -800,11 +828,11 @@ function renderNewsTabs(active) {
   document.getElementById('news-tabs').innerHTML = NEWS_TABS.map(t =>
     `<button class="news-tab ${t.key === active ? 'active' : ''}" onclick="switchNewsTab('${t.key}')">${t.label}</button>`).join('');
 }
-function renderNewsList(items) {
+function renderNewsList(st) {
   const list = document.getElementById('news-list');
-  if (!items.length) { list.innerHTML = '<div class="empty-state">该栏目暂无新闻</div>'; return; }
-  list.innerHTML = items.map(it => `
-    <div class="news-item">
+  if (!st.items.length) { list.innerHTML = '<div class="empty-state">该栏目暂无新闻</div>'; return; }
+  const rows = st.items.map(it => `
+    <div class="news-item" onclick="openArticle('${esc(it.id)}')" title="点击阅读">
       <img src="${esc(it.cover)}" alt="" loading="lazy">
       <div style="min-width:0;flex:1">
         <div class="ni-title">${esc(it.title)}</div>
@@ -812,33 +840,82 @@ function renderNewsList(items) {
         <div class="ni-meta"><span class="news-cat">${CAT_LABEL[it.category] || esc(it.category)}</span><span>${esc(it.publish_date)}</span>${it.tag ? '<span>' + esc(it.tag) + '</span>' : ''}</div>
       </div>
     </div>`).join('');
+  const pager = st.done
+    ? `<div class="news-pager"><span>已加载全部 ${st.totalPages} 页 · 共 ${st.items.length} 条</span></div>`
+    : `<div class="news-pager"><span>第 ${st.page}/${st.totalPages} 页 · 已加载 ${st.items.length} 条</span><button class="f2-btn-primary" style="height:30px;min-width:88px;font-size:13px" onclick="loadMoreNews('${st.key}')" ${st.loading ? 'disabled' : ''}>${st.loading ? '加载中…' : '加载更多'}</button></div>`;
+  list.innerHTML = rows + pager;
 }
 async function switchNewsTab(key) {
+  currentNewsTab = key;
   renderNewsTabs(key);
   const list = document.getElementById('news-list');
   if (newsCache[key]) { renderNewsList(newsCache[key]); return; }
   list.innerHTML = '<div class="empty-state">加载中…</div>';
+  const st = newsCache[key] = { key, items: [], page: 0, totalPages: 1, done: false, loading: true };
   try {
-    const items = await fetchNews(key, 6);
-    newsCache[key] = items;
-    renderNewsList(items);
+    const r = await fetchNewsPage(key, 1, 6);
+    st.items = r.list; st.page = r.page; st.totalPages = r.totalPages; st.done = st.page >= st.totalPages;
   } catch (e) {
-    list.innerHTML = '<div class="empty-state">新闻加载失败: ' + esc(e.message) + '</div>';
+    st.error = e.message;
   }
+  st.loading = false;
+  if (st.error) { list.innerHTML = '<div class="empty-state">新闻加载失败: ' + esc(st.error) + '</div>'; return; }
+  if (currentNewsTab === key) renderNewsList(st);
+}
+async function loadMoreNews(key) {
+  const st = newsCache[key];
+  if (!st || st.loading || st.done) return;
+  st.loading = true;
+  if (currentNewsTab === key) renderNewsList(st);
+  try {
+    const r = await fetchNewsPage(key, st.page + 1, 6);
+    st.items = st.items.concat(r.list); st.page = r.page; st.totalPages = r.totalPages; st.done = st.page >= st.totalPages;
+  } catch (e) {
+    showToast('error', '加载失败', e.message, 5000);
+  }
+  st.loading = false;
+  if (currentNewsTab === key) renderNewsList(st);
 }
 async function initNews() {
   renderNewsTabs('');
   try {
-    const [banner, latest] = await Promise.all([fetchNews('', 5), fetchNews('', 6)]);
-    renderCarousel(banner);
-    newsCache[''] = latest;
-    renderNewsList(latest);
+    const banner = await fetchNewsPage('', 1, 5);
+    renderCarousel(banner.list);
   } catch (e) {
     document.getElementById('carousel').innerHTML = '<div class="empty-state">轮播加载失败: ' + esc(e.message) + '</div>';
-    document.getElementById('news-list').innerHTML = '<div class="empty-state">新闻加载失败: ' + esc(e.message) + '</div>';
   }
+  switchNewsTab('');
 }
 initNews();
+
+// ===== Article reader =====
+async function openArticle(id) {
+  const ov = document.getElementById('article-overlay');
+  ov.classList.add('open');
+  document.getElementById('article-title').textContent = '加载中…';
+  document.getElementById('article-meta').textContent = '';
+  const frame = document.getElementById('article-frame');
+  frame.srcdoc = '';
+  try {
+    const r = await fetch('/news/news_detail?id=' + encodeURIComponent(id));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (d.code !== 0 || !d.data || !d.data.content) throw new Error(d.desc || '无文章内容');
+    const a = d.data;
+    document.getElementById('article-title').textContent = a.title || '';
+    document.getElementById('article-meta').textContent = (CAT_LABEL[a.category] || a.category || '') + ' · ' + (a.publish_date || '');
+    frame.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.8;color:#2a2a3a;margin:0;padding:20px 24px;}img{max-width:100%;height:auto;}h1{font-size:20px;}h2{font-size:17px;}p{margin:0 0 10px;}a{color:#4a5a6a;}</style></head><body>' + a.content + '</body></html>';
+  } catch (e) {
+    document.getElementById('article-title').textContent = '加载失败';
+    document.getElementById('article-meta').textContent = e.message;
+    frame.srcdoc = '<body style="font-family:sans-serif;padding:24px;color:#a04040">文章加载失败: ' + esc(e.message) + '</body>';
+  }
+}
+function closeArticle() {
+  document.getElementById('article-overlay').classList.remove('open');
+  document.getElementById('article-frame').srcdoc = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeArticle(); });
 </script>
 </body>
 </html>
