@@ -124,7 +124,8 @@ a { color: var(--sp-silver); text-decoration: none; }
 .stat-card.mist .value { color: var(--sp-mist); }
 
 /* Pool Tabs */
-.pool-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--sp-border); overflow-x: auto; }
+.pool-tabs { display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--sp-border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.pool-tabs::-webkit-scrollbar { display: none; }
 .pool-tab {
   position: relative; padding: 12px 18px; background: transparent; border: none;
   cursor: pointer; font-family: var(--sp-serif); font-size: 14px; font-weight: 600;
@@ -133,7 +134,7 @@ a { color: var(--sp-silver); text-decoration: none; }
 .pool-tab:hover { color: var(--sp-silver); }
 .pool-tab.active { color: var(--sp-silver-bright); }
 .pool-tab::after {
-  content: ''; position: absolute; bottom: -1px; left: 12px; right: 12px; height: 2px;
+  content: ''; position: absolute; bottom: 0; left: 12px; right: 12px; height: 2px;
   background: transparent; transition: background 0.3s;
 }
 .pool-tab.active::after { background: var(--sp-silver); }
