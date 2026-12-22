@@ -400,17 +400,20 @@ function modelCardHtml(name, p) {
   const W = 340, H = 150, L = 36, R = 10, T = 12, B = 24;
   const ymax = Math.max(40, m.rmax + 6);
   const x = n => L + (n - 1) / (m.hard - 1) * (W - L - R);
-  const y = v => T + (1 - v / ymax) * (H - T - B);
+  const y = v => Math.max(T, T + (1 - v / ymax) * (H - T - B));
   let pts = '';
   for (let n = 1; n <= m.hard; n++) pts += x(n).toFixed(1) + ',' + y(modelProb(m, n)).toFixed(1) + ' ';
-  const marks = [m.rstart, m.rend, m.hard].map(n =>
-    `<line x1="${x(n).toFixed(1)}" y1="${T}" x2="${x(n).toFixed(1)}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.25" stroke-dasharray="3 3"/><text x="${x(n).toFixed(1)}" y="${H - 8}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="middle">${n}</text>`).join('');
+  const marks = [m.rstart, m.rend, m.hard].map(n => {
+    const anchor = n === m.rend ? 'end' : (n === m.hard ? 'start' : 'middle');
+    return `<line x1="${x(n).toFixed(1)}" y1="${T}" x2="${x(n).toFixed(1)}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.25" stroke-dasharray="3 3"/><text x="${x(n).toFixed(1)}" y="${H - 8}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="${anchor}">${n}</text>`;
+  }).join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="150" role="img" aria-label="概率递增曲线">
     <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.35"/>
     <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="currentColor" stroke-opacity="0.35"/>
     <text x="${L - 4}" y="${y(m.base) + 3}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">${m.base}%</text>
     <text x="${L - 4}" y="${y(m.rmax) + 3}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">${m.rmax}%</text>
     ${marks}
+    <text x="${(x(m.hard) - 3).toFixed(1)}" y="${T + 8}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">100%</text>
     <polyline points="${pts.trim()}" fill="none" stroke="var(--sp-gold)" stroke-width="2"/>
     <circle cx="${x(Math.min(counter + 1, m.hard)).toFixed(1)}" cy="${y(modelProb(m, Math.min(counter + 1, m.hard))).toFixed(1)}" r="3.5" fill="var(--sp-silver-bright)"/>
     <text x="${W - R}" y="${T + 4}" font-size="9" fill="currentColor" fill-opacity="0.6" text-anchor="end">下一抽概率曲线</text>
