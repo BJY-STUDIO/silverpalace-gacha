@@ -168,6 +168,33 @@ async function fetchList(cfg, token) {
   return records;
 }
 
+async function mintToken(request, env) {
+  if (!env.SDK_PUB || !env.GACHA_SECRET) return json({ error: 'server keys not configured (set SDK_PUB / GACHA_SECRET secrets)' }, 503);
+  let body; try { body = await request.json(); } catch { return json({ error: 'invalid json' }, 400); }
+  const cred = {
+    channelToken: body.channelToken, heiToken: body.heiToken, udid: body.udid,
+    roleId: body.roleId, userId: body.userId, worldId: body.worldId,
+    channelName: body.channelName || 'mobile',
+  };
+  if (!cred.channelToken || !cred.heiToken || !cred.udid || !cred.roleId || !cred.userId || !cred.worldId)
+    return json({ error: 'missing credentials (channelToken/heiToken/udid/roleId/userId/worldId)' }, 400);
+  if (!body.pool_id) return json({ error: 'missing pool_id' }, 400);
+  const cfg = {
+    sdkPub: env.SDK_PUB, secret: env.GACHA_SECRET,
+    sdkBase: body.sdkBase || 'https://loginapi.leyuansu.com/v3',
+    gachaOrigin: body.gachaOrigin || 'https://pd-release-cn-gacha.happyelement.com.cn',
+    region: body.region || 'cn', lang: body.lang || 'c_zh',
+    platform: body.platform || 'apple_release', dcAppId: body.dcAppId || 'silver_ioscn_prod',
+    gameVersion: body.gameVersion || '1001.0.1', timeoffset: body.timeoffset,
+  };
+  try {
+    const ticket = await authorizeTicket(cfg, cred);
+    await sleep(300);
+    const token = await redirectToken(cfg, cred, body.pool_id, ticket);
+    return json({ pool_id: String(body.pool_id), token });
+  } catch (e) { return json({ error: String(e.message || e) }, 502); }
+}
+
 async function mintAll(request, env) {
   if (!env.SDK_PUB || !env.GACHA_SECRET) return json({ error: 'server keys not configured (set SDK_PUB / GACHA_SECRET secrets)' }, 503);
   let body; try { body = await request.json(); } catch { return json({ error: 'invalid json' }, 400); }
@@ -205,6 +232,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
 
+    if (url.pathname === '/api/mint-token' && request.method === 'POST') return mintToken(request, env);
     if (url.pathname === '/api/mint-all' && request.method === 'POST') return mintAll(request, env);
 
     if (url.pathname.startsWith('/api/')) {

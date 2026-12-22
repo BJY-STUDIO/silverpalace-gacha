@@ -514,6 +514,22 @@ function dismissToast(el) {
   el.classList.add('toast--exit');
   setTimeout(() => el.remove(), 200);
 }
+// Persistent progress toast: stays visible and updates in place until hideProgress().
+let _progressEl = null;
+function showProgress(title, body) {
+  const container = document.getElementById('toast-container');
+  if (!_progressEl || !_progressEl.isConnected) {
+    _progressEl = document.createElement('div');
+    _progressEl.className = 'toast toast--info';
+    _progressEl.innerHTML = '<div class="toast__media"><svg class="spin-anim" width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 1a7 7 0 0 1 7 7H3a7 7 0 0 1 7-7Z"/></svg></div>' +
+      '<div class="toast__content"><div class="toast__title"></div><div class="toast__body"></div></div>';
+    container.appendChild(_progressEl);
+  }
+  _progressEl.querySelector('.toast__title').textContent = title;
+  _progressEl.querySelector('.toast__body').textContent = body || '';
+}
+function hideProgress() { if (_progressEl) { dismissToast(_progressEl); _progressEl = null; } }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ===== HAR import =====
 const POOL_IDS_BY_NAME = { '固定剧目': '1001', '固定独白': '1002', '限时剧目': '2001', '限时独白': '3001', '首演剧目': '4001' };
@@ -584,27 +600,40 @@ function handleHarImport(file) {
       }
       const credComplete = cred.channelToken && cred.heiToken && cred.udid && cred.roleId && cred.userId && cred.worldId;
       if (credComplete) {
-        try {
-          showToast('info', '一份凭证补全全部卡池', '正在用账号凭证换取全部卡池记录…', 4000);
-          const mr = await fetch('/api/mint-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cred) });
-          const md = await mr.json();
-          if (mr.ok && md.pools) {
-            const minted = [];
-            let okPools = 0;
-            for (const [pid, v] of Object.entries(md.pools)) {
-              if (v.records && v.records.length) { okPools++; for (const r of v.records) minted.push({ pool_id: pid, ...normalizeRecord(r) }); }
+        // Sequential per-pool minting: one pool at a time, 1s gap after each pool
+        // finishes to avoid server rate-limiting. Persistent progress toast throughout.
+        const POOL_ORDER = ['1001', '1002', '2001', '3001', '4001'];
+        const minted = []; let okPools = 0; let mintAvailable = true;
+        for (let i = 0; i < POOL_ORDER.length; i++) {
+          const pid = POOL_ORDER[i]; const label = POOL_LABELS[pid] || pid;
+          const head = '自动补全全部卡池 (' + (i + 1) + '/' + POOL_ORDER.length + ')';
+          showProgress(head, label + ' · 换取 token…');
+          let td;
+          try {
+            const tr = await fetch('/api/mint-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cred, pool_id: pid }) });
+            td = await tr.json();
+            if (!tr.ok || !td.token) {
+              if (tr.status === 503) { mintAvailable = false; showToast('warning', '自动补全不可用', (td.error || '密钥未配置') + '；已回退到逐池 token 抓取', 7000); break; }
+              throw new Error(td.error || ('HTTP ' + tr.status));
             }
-            if (minted.length) {
-              sessionStorage.setItem('sp_gacha_data', JSON.stringify(minted));
-              showToast('success', '补全成功', '一份凭证补全 ' + okPools + ' 个卡池 · 共 ' + minted.length + ' 条记录', 5000);
-              setTimeout(() => window.location.href = 'analysis.html', 800);
-              return;
-            }
-            showToast('warning', '自动补全未取到记录', '已回退到逐池 token 抓取', 5000);
-          } else {
-            showToast('warning', '自动补全不可用', (md && md.error ? md.error : 'HTTP ' + mr.status) + '；已回退到逐池 token 抓取', 7000);
-          }
-        } catch (mintErr) { showToast('warning', '自动补全请求失败', mintErr.message + '；已回退到逐池 token 抓取', 6000); }
+          } catch (e) { showToast('warning', label + ' 换取 token 失败', e.message, 5000); await sleep(1000); continue; }
+          try {
+            const res = await fetchPoolByToken(td.token, (p, total, n) => {
+              showProgress(head, label + ' · 第 ' + p + (total ? '/' + total : '') + ' 页 · 已 ' + n + ' 条');
+            });
+            if (res.records.length) { okPools++; for (const r of res.records) minted.push({ pool_id: pid, ...r }); }
+            showProgress(head, label + ' · 完成 ' + res.records.length + ' 条' + (res.complete ? '' : '（分页未走完）'));
+          } catch (e) { showToast('warning', label + ' 抓取失败', e.message, 5000); }
+          await sleep(1000); // 每池全量查完等 1 秒再下一池，防限流
+        }
+        hideProgress();
+        if (minted.length) {
+          sessionStorage.setItem('sp_gacha_data', JSON.stringify(minted));
+          showToast('success', '补全成功', '一份凭证补全 ' + okPools + ' 个卡池 · 共 ' + minted.length + ' 条记录', 5000);
+          setTimeout(() => window.location.href = 'analysis.html', 800);
+          return;
+        }
+        if (mintAvailable) showToast('warning', '自动补全未取到记录', '已回退到逐池 token 抓取', 5000);
       } else {
         const missing = [];
         if (!cred.channelToken || !cred.heiToken) missing.push('channel_token/hei_token');
@@ -617,20 +646,24 @@ function handleHarImport(file) {
         return;
       }
       // Live-fetch full pagination with the extracted tokens; HAR pages are only a fallback.
-      showToast('info', '在线补全', '解析到 ' + poolIds.length + ' 个卡池，正在用 token 抓取完整分页…', 4000);
       const allRecords = [];
       const fallbackPools = [];
-      for (const pid of poolIds) {
-        await new Promise(r => setTimeout(r, 300));
+      for (let pi = 0; pi < poolIds.length; pi++) {
+        const pid = poolIds[pi];
         const label = POOL_LABELS[pid] || (pid.startsWith('name:') ? pid.slice(5) : pid);
+        const head = '在线补全 (' + (pi + 1) + '/' + poolIds.length + ')';
+        showProgress(head, label + ' · 抓取中…');
         const cap = captured[pid];
         let lastErr = null;
         if (poolTokens[pid]) {
           try {
-            const res = await fetchPoolByToken(poolTokens[pid]);
+            const res = await fetchPoolByToken(poolTokens[pid], (p, total, n) => {
+              showProgress(head, label + ' · 第 ' + p + (total ? '/' + total : '') + ' 页 · 已 ' + n + ' 条');
+            });
             if (res.records.length) {
               allRecords.push(...res.records);
               if (!res.complete) fallbackPools.push(label + '(在线分页未走完)');
+              await sleep(1000); // 每池查完等 1 秒再下一池，防限流
               continue;
             }
           } catch (err) { lastErr = err; }
@@ -639,7 +672,9 @@ function handleHarImport(file) {
           allRecords.push(...cap.records);
           fallbackPools.push(label + (lastErr ? '(在线抓取失败: ' + lastErr.message + '，仅 HAR 抓包页)' : '(仅 HAR 抓包页，不完整)'));
         }
+        await sleep(1000);
       }
+      hideProgress();
       if (!allRecords.length) {
         showToast('error', '未找到记录', 'HAR 中没有可用的抽卡记录', 5000);
         return;
@@ -785,7 +820,7 @@ function resolveToken(input) {
 
 // Fetch ALL pages for one pool token by following next_cursor until empty.
 // Returns {records, pages, expectedPages, complete}.
-async function fetchPoolByToken(token) {
+async function fetchPoolByToken(token, onProgress) {
   const records = [];
   let page = 1, cursor = '', fetched = 0, expectedPages = null;
   while (page <= 200) {
@@ -794,6 +829,7 @@ async function fetchPoolByToken(token) {
     if (expectedPages === null) expectedPages = Number(data.data && data.data.total_page) || null;
     for (const r of logData) records.push(normalizeRecord(r));
     fetched++;
+    if (onProgress) onProgress(fetched, expectedPages, records.length);
     const nextCursor = data.data && data.data.next_cursor ? data.data.next_cursor : '';
     if (!nextCursor) break;
     await new Promise(r => setTimeout(r, 250));
@@ -803,7 +839,7 @@ async function fetchPoolByToken(token) {
   return { records, pages: fetched, expectedPages, complete };
 }
 
-async function fetchPoolRecords(row) {
+async function fetchPoolRecords(row, progressHead) {
   const input = row.querySelector('input').value.trim();
   const status = row.querySelector('.pool-status');
   if (!input) { status.textContent = '空'; status.className = 'pool-status error'; return []; }
@@ -813,7 +849,9 @@ async function fetchPoolRecords(row) {
   catch (e) { status.textContent = '失败'; status.className = 'pool-status error'; showToast('error', 'Token 解析失败', e.message, 5000); return []; }
   status.textContent = '抓取中...'; status.className = 'pool-status loading';
   try {
-    const res = await fetchPoolByToken(token);
+    const res = await fetchPoolByToken(token, progressHead ? (p, total, n) => {
+      showProgress(progressHead, '第 ' + p + (total ? '/' + total : '') + ' 页 · 已 ' + n + ' 条');
+    } : undefined);
     status.textContent = res.records.length + ' 条'; status.className = 'pool-status done';
     if (!res.complete) showToast('warning', '分页未走完', '已抓 ' + res.pages + '/' + res.expectedPages + ' 页，结果可能不完整', 6000);
     return res.records;
@@ -829,7 +867,16 @@ async function handleFetchAll() {
   btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" class="spin-anim"><path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 1a7 7 0 0 1 7 7H3a7 7 0 0 1 7-7Z"/></svg> <span>抓取中...</span>';
   showToast('info', '开始抓取', '共 ' + rows.length + ' 个卡池', 4000);
   const allRecords = [];
-  for (const row of rows) { allRecords.push(...await fetchPoolRecords(row)); await new Promise(r => setTimeout(r, 300)); }
+  let idx = 0;
+  for (const row of rows) {
+    idx++;
+    const label = (row.querySelector('.pool-label') || {}).textContent || ('卡池 ' + idx);
+    const head = '抓取记录 (' + idx + '/' + rows.length + ') · ' + label;
+    showProgress(head, '解析中…');
+    allRecords.push(...await fetchPoolRecords(row, head));
+    await sleep(1000); // 每池查完等 1 秒再下一池，防限流
+  }
+  hideProgress();
   btn.disabled = false;
   btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 8h12M8 2l6 6-6 6"/></svg> <span>抓取记录</span>';
   if (!allRecords.length) { showToast('warning', '暂无记录', '所有卡池均未获取到记录', 5000); return; }
